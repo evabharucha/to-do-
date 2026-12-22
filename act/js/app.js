@@ -29,7 +29,7 @@ function model() {
   const done = new Set(Object.keys(dm)), doneAt = Object.fromEntries(Object.entries(dm).map(([k, v]) => [k, v.d]));
   const nothingToReview = Object.keys(dg).length > 0 && !needsWork().length;
   const spent = logs().filter(l => l.d === today).reduce((a, l) => a + l.min, 0);
-  const sig = [p.testDate, p.hours, p.days.join(''), p.science, Object.values(dg).filter(x => x.done).length, done.has('review'), p.format, 'phase2'].join('|');
+  const sig = [p.testDate, p.hours, p.days.join(''), p.science, Object.values(dg).filter(x => x.done).length, done.has('review'), p.format, 'phase3'].join('|');
   const args = { today, profile: p, done, doneAt, results, values, nothingToReview, spent, mastery: C.mastery() };
   let fr = S.get('today', today);
   if (!fr || fr.sig !== sig) {
@@ -119,7 +119,7 @@ function chooseTasks(m) {
   const out = []; let t = budget;
   for (const x of left) if (x.min <= t) { out.push(x); t -= x.min; }
   /* With 10 minutes or more to spare, start a longer task that saves as it goes */
-  if (t >= 10) { const x = left.find(y => !out.includes(y) && ['learn', 'diag', 'review', 'dz'].includes(y.k)); if (x) out.push({ ...x, part: t }); }
+  if (t >= 10) { const x = left.find(y => !out.includes(y) && ['learn', 'diag', 'review', 'dz', 'pass'].includes(y.k)); if (x) out.push({ ...x, part: t }); }
   if (!out.length) out.push({ ...PL.task('cards:' + m.today), extra: true });
   return out;
 }
@@ -149,11 +149,11 @@ function valueList(m, n) {
 }
 function milestones(m) {
   const learned = [...m.done].filter(x => x.startsWith('learn:')).length, kept = S.entries('cards').filter(([, c]) => c.box >= 3).length, rev = S.entries('errors').length, offs = m.off.filter(o => o.full).length, need = needsWork().length;
-  const l = [['Learn how the ACT works', +m.done.has('intro'), 1], ['Finish the diagnostic', ['M', 'E', 'R'].filter(s => m.dg[s] && m.dg[s].done).length, 3], ['Review every diagnostic miss', Math.min(rev, need), need || 1], ['Study 10 skills', Math.min(learned, 10), 10], ['Master 5 Math skills', Math.min(5, Object.values(C.mastery()).filter(x => x.state === 'mastered').length), 5], ['Learn 10 Desmos techniques', Math.min(10, [...m.done].filter(x => x.startsWith('dz:')).length), 10], ['Remember 25 cards for a week or longer', Math.min(kept, 25), 25], ['Take 3 full official tests', Math.min(offs, 3), 3]];
+  const l = [['Learn how the ACT works', +m.done.has('intro'), 1], ['Finish the diagnostic', ['M', 'E', 'R'].filter(s => m.dg[s] && m.dg[s].done).length, 3], ['Review every diagnostic miss', Math.min(rev, need), need || 1], ['Study 10 skills', Math.min(learned, 10), 10], ['Master 5 skills', Math.min(5, Object.values(C.mastery()).filter(x => x.state === 'mastered').length), 5], ['Learn 10 Desmos techniques', Math.min(10, [...m.done].filter(x => x.startsWith('dz:')).length), 10], ['Remember 25 cards for a week or longer', Math.min(kept, 25), 25], ['Take 3 full official tests', Math.min(offs, 3), 3]];
   return `<ul class="miles">${l.map(([t, a, b]) => `<li class="${a >= b ? 'done' : ''}"><span class="b ${a >= b ? 'solid' : a ? 'half' : 'none'}" aria-hidden="true"></span><span>${t}</span><span class="fine">${a >= b ? 'Done' : `${a} of ${b}`}</span></li>`).join('')}</ul>`;
 }
 function weekly(m) {
-  const w0 = D.monday(m.today), w1 = D.add(w0, -7), sum = (a, b) => { const l = logs().filter(x => x.d >= a && x.d < b); return { min: l.reduce((s, x) => s + x.min, 0), days: new Set(l.map(x => x.d)).size, learn: l.filter(x => ['learn', 'again', 'final', 'quiz', 'dz'].includes(x.k)).length, cards: l.filter(x => x.k === 'cards').reduce((s, x) => s + (x.n || 0), 0) }; };
+  const w0 = D.monday(m.today), w1 = D.add(w0, -7), sum = (a, b) => { const l = logs().filter(x => x.d >= a && x.d < b); return { min: l.reduce((s, x) => s + x.min, 0), days: new Set(l.map(x => x.d)).size, learn: l.filter(x => ['learn', 'again', 'final', 'quiz', 'dz', 'pass', 'guide'].includes(x.k)).length, cards: l.filter(x => x.k === 'cards').reduce((s, x) => s + (x.n || 0), 0) }; };
   const a = sum(w0, D.add(w0, 7)), b = sum(w1, w0), had = b.min > 0;
   return `<table class="data"><thead><tr><th></th><th>This week</th>${had ? '<th>Last week</th>' : ''}</tr></thead><tbody>${[['Study time', mins(a.min), mins(b.min)], ['Days studied', a.days, b.days], ['Skill sessions', a.learn, b.learn], ['Cards recalled', a.cards, b.cards]].map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td>${had ? `<td>${r[2]}</td>` : ''}</tr>`).join('')}</tbody></table>`;
 }
@@ -421,7 +421,7 @@ function render(focus) {
   C.leaving(v);
   const views = { setup: vSetup, today: vToday, plan: vPlan, skills: vSkills, skill: () => vSkill(arg), intro: vIntro, diagnostic: vDiag, run: () => vRun(arg), result: () => vResult(arg), review: () => vReview(arg), cards: vCards, scores: vScores, timer: () => vTimer(h.split('-')[1], b), backup: vBackup, ...C.views };
   main.innerHTML = (views[v] || vToday)(arg); main.className = 'v-' + v;
-  const tab = { skill: 'skills', result: 'today', run: 'today', diagnostic: 'today', review: 'today', intro: 'today', timer: 'scores', learn: 'skills', quiz: 'skills', dz: 'desmos', drill: 'desmos', grapher: 'desmos', mixed: 'practice', one: 'practice', errors: 'practice', cards: 'practice' }[v] || v;
+  const tab = { skill: 'skills', result: 'today', run: 'today', diagnostic: 'today', review: 'today', intro: 'today', timer: 'scores', learn: 'skills', quiz: 'skills', dz: 'desmos', drill: 'desmos', grapher: 'desmos', mixed: 'practice', one: 'practice', errors: 'practice', pass: 'practice', guide: 'practice', cards: 'practice' }[v] || v;
   $('#nav').innerHTML = profile() ? NAV.map(([k, t]) => `<a href="#${k}" ${k === tab ? 'aria-current="page"' : ''}>${t}</a>`).join('') : '';
   $('#more').hidden = !profile();
   if (v === 'skill') mountSkill(arg); if (v === 'review') mountReview(); if (v === 'scores') syncScoreForm();
@@ -530,7 +530,7 @@ S.on(why => {
   if (why === 'status' || why === 'local') return syncSave();
   if (why === 'ready') { if (!profile() && !$('#setup')) render(); return syncSave(); }
   const v = route.split('-')[0], typing = /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '');
-  if ((v === 'run' && runState && Object.keys(runState.r.ans).length) || typing || ['cards', 'skill', 'review', 'learn', 'quiz', 'mixed', 'one', 'errors', 'dz', 'drill', 'grapher'].includes(v)) return syncSave();
+  if ((v === 'run' && runState && Object.keys(runState.r.ans).length) || typing || ['cards', 'skill', 'review', 'learn', 'quiz', 'mixed', 'one', 'errors', 'dz', 'drill', 'grapher', 'pass', 'guide'].includes(v)) return syncSave();
   if (v === 'run') runState = null;
   render();
 });

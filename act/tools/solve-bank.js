@@ -144,7 +144,7 @@ function cval(t) { const f = i => { const v = ev(t.replace(/i/g, `(z)`), { z: i 
 function cx(f) { const [x, y] = f(); return t => { const [a, b] = cval(t); return near(a, x) && near(b, y); }; }
 module.exports = function check(seeds = 200, log = () => {}) {
   let n = 0; const pos = {}, fails = [];
-  for (const t of A.BANK) {
+  for (const t of A.BANK.filter(t => !t.items)) {
     assert(S[t.id], 'no solver for ' + t.id); const at = [0, 0, 0, 0], seen = new Set();
     for (let s = 1; s <= seeds; s++) try {
       const q = A.gen.make(t.id, s), ok = S[t.id](q.p), hit = q.c.map((c, i) => { try { return ok(c) ? i : -1; } catch (e) { throw new Error(`${q.id}: cannot read "${c}": ${e.message}`); } }).filter(i => i >= 0);

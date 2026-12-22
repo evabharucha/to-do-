@@ -37,3 +37,6 @@ Written from the official Practice Tests 1 and 2 (read in full) and the Math sec
 
 ## Diagnostic versus a full test
 The diagnostic covers every skill once, so its passages carry more questions per word than a real passage, and its English and Reading passages are at the short end of the official range.
+
+## Practice passages versus official ones
+Short Reading passages (140 to 245 words) exist so that one skill can be practiced at a time. They are easier than official passages. Timed passages follow the official length and question count.

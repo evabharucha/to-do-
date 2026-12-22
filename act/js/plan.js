@@ -3,9 +3,9 @@
 window.ACT = window.ACT || {};
 {
 const D = ACT.D, N = { E: 'English', M: 'Math', R: 'Reading', S: 'Science' };
-const LEN = { intro: 10, diag: { M: 45, E: 15, R: 30, S: 10 }, review: 25, learn: 25, again: 10, cards: 5, dz: 10, mix: 15, testReview: 60, final: 20 };
+const LEN = { intro: 10, diag: { M: 45, E: 15, R: 30, S: 10 }, review: 25, learn: 25, again: 10, cards: 5, dz: 10, mix: 15, guide: 6, pass: { E: 12, R: 15 }, testReview: 60, final: 20 };
 const PRACTICE = 90;   /* planning assumption: extra practice each unfinished skill needs beyond its lesson and follow-up */
-const HAS = sec => sec === 'M';   /* sections whose lessons and quizzes are built */
+const HAS = sec => 'MER'.includes(sec);   /* sections whose lessons and quizzes are built */
 const SOLID = ['right', 'mastered'];
 const secMin = s => ACT.FACTS.sections[s].minutes;
 
@@ -20,7 +20,9 @@ function task(id) {
     case 'again': return s && { id, k, sec: s.sec, skill: a, min: LEN.again, title: s.name, why: HAS(s.sec) ? 'A short quiz on a different day. Two passes on two days master the skill.' : 'A second look on a different day helps it stick.', go: (HAS(s.sec) ? 'quiz-' : 'skill-') + a, tag: 'Return' };
     case 'final': return s && { id, k, sec: s.sec, skill: a, min: LEN.final, title: s.name, why: 'One of your highest-value skills, one last time before the test.', go: (HAS(s.sec) ? 'quiz-' : 'skill-') + a, tag: 'Final review' };
     case 'dz': { const d = (ACT.DESMOS || []).find(x => x.id === a); return d ? { id, k, min: LEN.dz, title: d.t, why: d.use, go: 'dz-' + a, tag: 'Desmos' } : null; }
-    case 'mix': return { id, k, min: LEN.mix, title: 'Mixed Math practice', why: 'Questions from different skills, with the ones you missed coming back.', go: 'practice' };
+    case 'mix': return { id, k, min: LEN.mix, title: 'Mixed practice', why: 'Questions from different skills, with the ones you missed coming back.', go: 'practice' };
+    case 'guide': { const g = (ACT.GUIDES || []).find(x => x.id === a); return g ? { id, k, sec: g.sec, min: LEN.guide, title: g.name, why: 'A short strategy lesson with a two-question check.', go: 'guide-' + a, tag: 'Guide' } : null; }
+    case 'pass': { const t = (ACT.TIMED || {})[a]; return t ? { id, k, sec: t.sec, min: LEN.pass[t.sec], title: t.title, why: `One full ${N[t.sec]} passage on the clock, with a review at the end.`, go: 'pass-' + a, tag: 'Timed passage' } : null; }
     case 'timed': return { id, k, sec: b, min: secMin(b) + 5, title: `Timed ${N[b]} section, Practice Test ${a}`, why: 'One official section on the clock, to build pacing.', go: `timer-${a}-${b}` };
     case 'test': return { id, k, min: 140, title: `Full official test, Practice Test ${a}`, why: 'The best evidence of your real score. Take it in one sitting.', go: `timer-${a}-all` };
     case 'testrev': return { id, k, min: LEN.testReview, title: `Review Practice Test ${a}`, why: 'Enter your scores, then work out why you missed each question.', go: 'scores' };
@@ -71,7 +73,10 @@ function build(o) {
   for (const s of studied) if (has('again:' + s) && mast[s] && mast[s].last && mast[s].state !== 'mastered') { const n = 2 + [...done].filter(x => x.startsWith('again:' + s + ':r')).length; pending.push({ id: `again:${s}:r${n}`, due: D.add(mast[s].last, mast[s].state === 'once' ? 4 : 2) }); }
   const dzAll = P.format === 'paper' ? [] : (ACT.DESMOS || []).map(d => 'dz:' + d.id).filter(x => !has(x));
 
-  /* Work left, in minutes */
+  /* Strategy guides come just before lessons in their section. Timed passages start after three lessons in theirs. */
+  const guides = (ACT.GUIDES || []).filter(g => !has('guide:' + g.id)).map(g => ({ id: 'guide:' + g.id, sec: g.sec })), passes = Object.values(ACT.TIMED || {}).filter(t => !has('pass:' + t.id)).map(t => ({ id: 'pass:' + t.id, sec: t.sec }));
+
+  /* Work left, in minutes. Timed passages count as part of the practice allowance. */
   const m = ids => ids.reduce((a, id) => a + task(id).min, 0);
   const weak = seq.length + studied.size;
   const skillMin = seq.length * (LEN.learn + LEN.again) + pending.length * LEN.again;
@@ -79,7 +84,7 @@ function build(o) {
   const testAll = [2, 3, 4].filter(n => !has('test:' + n));
   const testRevs = [2, 3, 4].filter(n => has('test:' + n) && !has('testrev:' + n)).map(n => 'testrev:' + n);
   const testLen = 140 + (sci ? 45 : 0);
-  const baseMin = m(start) + skillMin;
+  const baseMin = m(start) + skillMin + guides.length * LEN.guide;
   const goalMin = baseMin + dzAll.length * LEN.dz + m(timedIds) + testAll.length * (testLen + LEN.testReview) + weak * PRACTICE;
 
   /* End date: the booked date, or the first date by which the goal workload fits */
@@ -113,7 +118,7 @@ function build(o) {
 
   /* Lay out the days */
   const out = [], q = start.slice(), again = pending.slice(), learn = seq.slice(), timed = timedFrom.slice(), revs = testRevs.slice(), dz = dzAll.slice(), finals = o.values.slice(0, 8).map(v => 'final:' + v.id).filter(x => !has(x));
-  const finalFrom = D.add(end, -Math.min(10, Math.max(3, Math.round(span * .1)))); let debt = 0, haveMin = 0, sinceMix = 0, sinceDz = 1, math = [...studied].filter(s => HAS(ACT.skill(s).sec)).length;
+  const finalFrom = D.add(end, -Math.min(10, Math.max(3, Math.round(span * .1)))); let debt = 0, haveMin = 0, sinceMix = 0, sinceDz = 1, math = [...studied].filter(s => HAS(ACT.skill(s).sec)).length, turn = 0; const known2 = { E: 0, R: 0, M: 0, S: 0 }; for (const s of studied) known2[ACT.skill(s).sec]++;
   const extra = o.values.map(v => v.id);
   for (let d = today, i = 0; d < end; d = D.add(d, 1), i++) {
     if (!isDay(d) && !(d === today && o.frozen && o.frozen.length)) continue;
@@ -121,7 +126,7 @@ function build(o) {
     const tasks = []; const put = id => { const t = task(id); if (t) { tasks.push(t); budget -= t.min; } };
     if (d === today && o.frozen) {
       o.frozen.forEach(id => { put(id); const drop = (a, f) => { const j = a.findIndex(f); if (j >= 0) a.splice(j, 1); };
-        drop(q, x => x === id); drop(again, x => x.id === id); drop(learn, x => 'learn:' + x.id === id); drop(timed, x => x.id === id); drop(revs, x => x === id); drop(dz, x => x === id); drop(finals, x => x === id);
+        drop(q, x => x === id); drop(again, x => x.id === id); drop(learn, x => 'learn:' + x.id === id); drop(timed, x => x.id === id); drop(revs, x => x === id); drop(dz, x => x === id); drop(finals, x => x === id); drop(guides, x => x.id === id); drop(passes, x => x.id === id);
         if (id.startsWith('learn:') && !has(id)) again.push({ id: 'again:' + id.slice(6), due: D.add(d, 2) });
         for (const k of Object.keys(fixed)) if (fixed[k][0] === id && k !== d) delete fixed[k]; });
       if (fixed[d]) { /* today's list was already set; move the test to the next study day */
@@ -142,10 +147,12 @@ function build(o) {
       while (timed.length && timed[0].due <= d && room(task(timed[0].id).min)) put(timed.shift().id);
       if (d >= finalFrom) while (finals.length && room(LEN.final)) put(finals.shift());
       for (let j = 0; j < again.length;) { if (again[j].due <= d && budget >= LEN.again) put(again.splice(j, 1)[0].id); else j++; }
-      /* Every third study day opens with mixed practice, once two Math skills are studied. A Desmos technique follows every second lesson. */
-      if (math >= 2 && ++sinceMix >= 3 && !has('mix:' + d) && budget >= LEN.mix - 5) { put('mix:' + d); sinceMix = 0; }
+      /* Every third study day opens with mixed practice or a timed passage, once two skills are studied. A Desmos technique follows every second lesson. */
+      if (math >= 2 && ++sinceMix >= 3 && budget >= LEN.mix - 5) {
+        const pi = passes.findIndex(p => known2[p.sec] >= 3);
+        if (pi >= 0 && turn % 2) { put(passes.splice(pi, 1)[0].id); sinceMix = 0; turn++; } else if (!has('mix:' + d)) { put('mix:' + d); sinceMix = 0; turn++; } }
       if (sinceDz >= 2 && dz.length && budget >= LEN.dz - 5) { put(dz.shift()); sinceDz = 0; }
-      if (d < finalFrom || !finals.length) while (learn.length && room(LEN.learn)) { const s = learn.shift(); put('learn:' + s.id); tasks[tasks.length - 1].stage = s.stage; again.push({ id: 'again:' + s.id, due: D.add(d, 2) }); sinceDz++; if (HAS(ACT.skill(s.id).sec)) math++; if (sinceDz >= 2 && dz.length && budget >= LEN.dz - 5) { put(dz.shift()); sinceDz = 0; } }
+      if (d < finalFrom || !finals.length) while (learn.length && room(LEN.learn)) { const s = learn.shift(), sc = ACT.skill(s.id).sec, gi = guides.findIndex(g => g.sec === sc); known2[sc]++; if (gi >= 0 && (sc === 'E' || known2[sc] === 1 || known2[sc] % 2)) put(guides.splice(gi, 1)[0].id); put('learn:' + s.id); tasks[tasks.length - 1].stage = s.stage; again.push({ id: 'again:' + s.id, due: D.add(d, 2) }); sinceDz++; if (HAS(ACT.skill(s.id).sec)) math++; if (sinceDz >= 2 && dz.length && budget >= LEN.dz - 5) { put(dz.shift()); sinceDz = 0; } }
       if (!learn.length) while (dz.length && budget >= LEN.dz) put(dz.shift());
       /* Nothing new left: return to the highest-value skills */
       let guard = 0; while (!learn.length && extra.length && budget >= LEN.again && guard++ < 6) { const s = extra.shift(); extra.push(s); if (!tasks.some(t => t.skill === s)) put('again:' + s + ':' + d); }

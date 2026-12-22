@@ -76,12 +76,12 @@ function bar(name, e, note) {
   return `<div class="est"><div class="est-h"><b>${name}</b><span>${e ? `<strong>${e.lo === e.hi ? e.lo : `${e.lo} to ${e.hi}`}</strong> <span class="fine">${e.conf} confidence</span>` : `<span class="fine">${note || 'No estimate yet'}</span>`}</span></div>
     <div class="track" role="img" aria-label="${e ? `${name}: estimated range ${e.lo} to ${e.hi} on a scale of 1 to 36. The goal line is at 33.` : `${name}: no estimate yet`}">${e ? `<i style="left:${pct(e.lo)}%;width:${Math.max(1.5, pct(e.hi) - pct(e.lo))}%"></i>` : ''}<u style="left:${pct(33)}%"></u></div></div>`;
 }
-const taskRow = (t, next) => `<li class="${t.done ? 'done' : ''}"><a href="#${t.go}"><span class="b ${t.done ? 'solid' : 'none'}" aria-hidden="true"></span><span class="t-main"><b>${t.tag ? `<span class="tag">${t.tag}</span> ` : ''}${esc(t.title)}</b>${t.skill ? `<span class="fine"> ${NAME[t.sec]}</span>` : ''}</span><span class="fine">${t.done ? 'Done' : mins(t.min)}</span></a></li>`;
+const taskRow = (t, next) => `<li class="${t.done ? 'done' : ''}"><a href="#${t.go}"><span class="b ${t.done ? 'solid' : 'none'}" aria-hidden="true"></span><span class="t-main"><b>${t.tag ? `<span class="tag">${t.tag}</span> ` : ''}${esc(t.title)}</b>${t.skill ? `<span class="fine"> ${NAME[t.sec]}</span>` : ''}</span><span class="fine">${t.done ? 'Done' : t.part ? `${t.part} of ${t.min} min` : mins(t.min)}</span></a></li>`;
 const head = (h, p) => `<header class="top"><h1 tabindex="-1">${h}</h1>${p ? `<p class="lead">${p}</p>` : ''}</header>`;
 const verdictText = m => {
   const { plan: P, est, p } = m, h = x => Math.round(x / 60), out = [];
   if (P.verdict === 'fits') out.push(`You have about <b>${h(P.haveMin)} hours</b> before ${P.booked ? 'your test' : 'the target date'}. This plan's full workload is about ${h(P.goalMin)} hours, so it fits.`);
-  else if (P.verdict === 'tight') out.push(`<b>This is tight.</b> You have about ${h(P.haveMin)} hours, and the full workload is about ${h(P.goalMin)} hours. Adding ${Math.max(1, Math.ceil((P.goalMin - P.haveMin) / 60 / Math.max(1, P.left / 7)))} hours a week would cover the gap.`);
+  else if (P.verdict === 'tight') out.push(`<b>This is tight.</b> You have about ${h(P.haveMin)} hours, and the full workload is about ${h(P.goalMin)} hours. Adding ${plural(Math.max(1, Math.ceil((P.goalMin - P.haveMin) / 60 / Math.max(1, P.left / 7))), 'hour')} a week would cover the gap.`);
   else { const e = D.add(m.today, Math.ceil(P.goalMin / 60 / p.hours * 7)); out.push(`<b>Your timeline is too short for this goal.</b> You have about ${h(P.haveMin)} hours, and the full workload is about ${h(P.goalMin)} hours. At ${p.hours} hours a week you would need until about ${D.fmt(e, { month: 'long', year: 'numeric' })}. ${P.booked ? 'Consider a later test date, more hours each week, or treating this test as a first attempt.' : ''}`); }
   const c = est.c; if (c && p.goal - c.mid >= 6) out.push(`Your current estimate is ${c.lo} to ${c.hi}, so a ${p.goal} is a jump of roughly ${Math.round(p.goal - c.mid)} points. That is very large. Finishing this plan makes it possible to try, but it does not guarantee it. Your official practice tests will show whether you are on pace.`);
   if (P.dropped.length) out.push(`${plural(P.dropped.length, 'skill')} will not fit before the test. The plan leaves out the lowest-value ones: ${P.dropped.slice(0, 5).map(i => esc(ACT.skill(i).name)).join('; ')}${P.dropped.length > 5 ? '; and others' : ''}.`);
@@ -115,7 +115,8 @@ function chooseTasks(m) {
   const left = m.list.filter(t => !t.done); if (!budget) return left;
   const out = []; let t = budget;
   for (const x of left) if (x.min <= t) { out.push(x); t -= x.min; }
-  if (!out.length && budget >= 15) { const x = left.find(y => y.k === 'learn' || y.k === 'diag' || y.k === 'review'); if (x) out.push({ ...x, part: true }); }
+  /* With 10 minutes or more to spare, start a longer task that saves as it goes */
+  if (t >= 10) { const x = left.find(y => !out.includes(y) && ['learn', 'diag', 'review'].includes(y.k)); if (x) out.push({ ...x, part: t }); }
   if (!out.length) out.push({ ...PL.task('cards:' + m.today), extra: true });
   return out;
 }
@@ -126,10 +127,10 @@ function vToday() {
   const wk = D.monday(m.today), wkm = logs().filter(l => l.d >= wk).reduce((a, l) => a + l.min, 0), all = m.list.length && m.list.every(t => t.done);
   const diagDone = ['M', 'E', 'R'].every(s => m.dg[s] && m.dg[s].done);
   const notes = [];
-  if (nm.n >= 1) notes.push(`<p><b>Welcome back.</b> You missed ${plural(nm.n, 'study day')}. The unfinished work has moved forward, starting today. ${P.verdict === 'fits' ? 'Everything still fits.' : 'See your plan for what no longer fits.'}</p>`);
+  if (nm.n >= 1) notes.push(`<p><b>Welcome back.</b> You missed ${plural(nm.n, 'study day')}. The unfinished work has moved forward, starting today. ${P.verdict === 'fits' ? 'Everything still fits.' : ''}</p>`);
   if (P.verdict !== 'fits' && diagDone) notes.push(`<p>${verdictText(m)[0]} <a href="#plan">See your plan</a></p>`);
   return `<section class="hero"><div class="now"><p class="lead">${hi}. ${D.fmt(m.today, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
-    ${next && !(all && !next.extra) ? `<h1 tabindex="-1">${all ? 'Today is done' : 'Do this next'}</h1><div class="next"><h2>${next.tag ? `<span class="tag">${next.tag}</span> ` : ''}${esc(next.title)}</h2><p>${next.part ? `This takes about ${next.min} minutes. Start now and pick it up again later.` : rich(next.why)}</p><p class="row"><a class="btn big" href="#${next.go}">Start, ${mins(next.part ? budget : next.min)}</a></p></div>` : `<h1 tabindex="-1">Today is done</h1><div class="next"><h2>Rest is part of the plan</h2><p>You finished everything set for today. Stop here, or keep going if you still feel fresh.</p><p><button class="btn alt" data-act="more">Bring a task forward</button></p></div>`}
+    ${next && !(all && !next.extra) ? `<h1 tabindex="-1">${all ? 'Today is done' : 'Do this next'}</h1><div class="next"><h2>${next.tag ? `<span class="tag">${next.tag}</span> ` : ''}${esc(next.title)}</h2><p>${next.part ? `This takes about ${next.min} minutes. Start now and finish it later.` : rich(next.why)}</p><p class="row"><a class="btn big" href="#${next.go}">Start, ${mins(next.part || next.min)}</a></p></div>` : `<h1 tabindex="-1">Today is done</h1><div class="next"><h2>Rest is part of the plan</h2><p>You finished everything set for today. Stop here, or keep going if you still feel fresh.</p><p><button class="btn alt" data-act="more">Bring a task forward</button></p></div>`}
     <fieldset class="seg"><legend>How long do you have?</legend>${[[5, '5 min'], [15, '15 min'], [45, '45 min'], [0, 'Full plan']].map(([v, t]) => `<button type="button" data-act="budget" data-v="${v}" aria-pressed="${budget === v}">${t}</button>`).join('')}</fieldset></div>
     <div class="picture">${skillMap(m, true)}</div></section>
   ${notes.length ? `<section class="note">${notes.join('')}</section>` : ''}

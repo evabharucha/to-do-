@@ -1,0 +1,89 @@
+/* Run: node tools/verify.js
+   Recomputes every Math answer independently of the key, checks the structure of all content,
+   and tests the scoring, plan, and storage rules. Exits with an error if anything fails. */
+const path = require('path'), assert = require('assert'); global.window = global;
+const root = path.join(__dirname, '..');
+const mem = {}; global.localStorage = { get length() { return Object.keys(mem).length; }, key: i => Object.keys(mem)[i], getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
+for (const f of ['data/facts', 'data/tables', 'data/skills', 'data/diagnostic-math', 'data/diagnostic-english', 'data/diagnostic-reading', 'data/diagnostic-science', 'data/intro', 'data/cards', 'js/dates', 'js/store', 'js/scoring', 'js/plan']) require(path.join(root, f + '.js'));
+const A = global.ACT, near = (a, b) => Math.abs(a - b) < 1e-9;
+
+/* 1. Math: solve(q) finds the matching choice from scratch; v[i] is each choice as a value. */
+const range = (a, b, s = 1) => { const o = []; for (let x = a; x <= b + 1e-9; x += s) o.push(+x.toFixed(6)); return o; };
+const solve = {
+  dm01: [[-13, -5, 5, 13], () => -(3 ** 2) + 4 * (5 - 7) / 2],
+  dm02: [[27 / 32, 2.625, 16 / 3, 6], () => 2.25 / .375],
+  dm03: [[8, 15, 24, 25], () => range(0, 40).find(b => near(b / (40 - b), 3 / 5))],
+  dm04: [[76, 80, 84, 100], () => 80 * 1.25 * .8],
+  dm05: [[7.5, 270, 450, 2700], () => 45 / 6 * 60],
+  dm06: [[85, 88, 94, 97], () => range(0, 200).find(x => near((4 * 82 + x) / 5, 85))],
+  dm07: [[42, 68, 88, 128], () => { let n = 0; for (let x = 0; x < 12; x++) for (let y = 0; y < 9; y++) if (!(x >= 7 && y < 4)) n++; return n; }],
+  dm08: { choices: [x => 4 * x ** 10, x => 4 * x ** 6, x => 4 * x ** 5, x => 2 * x ** 10], target: x => (2 * x ** 3) ** 4 / (4 * x ** 2) },
+  dm09: [[6, 30, 36, 216], () => range(1, 999).find(t => t % 12 === 0 && t % 18 === 0)],
+  dm10: [['10,5', '12,-2', '14,5', '14,11'], () => { const [a, b, c, d] = [3, 2, 4, -1]; return `${a * c - b * d},${a * d + b * c}`; }],
+  dm11: [['7,-3', '7,3', '8,-3', '9,-3'], () => [[2, 1], [0, 3]].map(r => r[0] * 4 + r[1] * -1).join()],
+  dm12: [[Math.sqrt(13), Math.sqrt(26), 6, 26], () => Math.hypot(2 * 2 + 1, 2 * -1 + 3)],
+  dm13: [[1 / 3, 3, 13 / 3, 7], () => range(-50, 50).find(x => 5 * (x - 2) === 2 * x + 11)],
+  dm14: { choices: [x => x > -2 && x < 5, x => x > -5 && x < 2, x => x < 5, x => x < -2 || x > 5], target: x => Math.abs(2 * x - 3) < 7 },
+  dm15: [[50, 57, 60, 70], () => range(0, 120).find(s => 9 * (120 - s) + 5 * s === 800)],
+  dm16: { choices: [x => (3 * x + 1) * (2 * x - 3), x => (3 * x - 1) * (2 * x + 3), x => (6 * x + 1) * (x - 3), x => (3 * x - 3) * (2 * x + 1)], target: x => 6 * x * x - 7 * x - 3 },
+  dm17: [[4, 8, 16, 64], () => range(1, 100).find(k => k * k - 4 * 2 * 8 === 0)],
+  dm18: [['3', '-1', '-1,3', ''], () => range(-1.5, 60, .5).filter(x => near(Math.sqrt(2 * x + 3), x)).join()],
+  dm19: [[3, 5, 6, 22], () => { const f = x => x * x - 3, g = x => 2 * x + 1; return f(g(2)); }],
+  dm20: [[0, 1, 2, 3], () => { const l = [x => -2 * x + 7, x => 2 * x - 1, x => -x / 2 + 4, x => -2 * x - 1].map((f, i) => f(2) === 3 && f(6) === -5 ? i : -1).filter(i => i >= 0); assert(l.length === 1); return l[0]; }],
+  dm21: { choices: [[3, -2], [-3, -2], [-3, 2], [-2, -3]].map(([h, k]) => x => (x - h) ** 2 + k), target: x => (x + 3) ** 2 - 2 },
+  dm22: [['4.5', '16.5', '-3,9', '9'], () => range(-10, 60, .5).filter(x => x > 6 && near(Math.log(x) / Math.log(3) + Math.log(x - 6) / Math.log(3), 3)).join()],
+  dm23: [[175, 107, 103, 100], () => { let t = 7; for (let i = 1; i < 25; i++) t += 4; return t; }],
+  dm24: [['4,180', '3,180', '4,720', '4,360'], () => { const f = d => 3 * Math.sin(2 * d * Math.PI / 180) + 1, xs = range(0, 360); const max = Math.max(...xs.map(f)); const per = range(1, 720).find(p => xs.every(x => Math.abs(f(x + p) - f(x)) < 1e-9)); return `${Math.round(max * 1e6) / 1e6},${per}`; }],
+  dm25: [[60, 110 / 3, 30, 70 / 3], () => range(1, 90).find(x => (x + 10) + 2 * x + (180 - 100) === 180)],
+  dm26: [[6 * Math.SQRT2, 6 * Math.sqrt(3), 12, 12 * Math.sqrt(3)], () => 6 / Math.sin(Math.PI / 6) * Math.sin(Math.PI / 3)],
+  dm27: [[30, 40, 45, 67.5], () => 20 * (3 / 2) ** 2],
+  dm28: [[Math.sqrt(12), 5, 12, 25], () => { const at = (x, y) => x * x + y * y - 6 * x + 4 * y - 12; const xs = range(-50, 50, .5).filter(x => near(at(x, -2), 0)); return (xs[1] - xs[0]) / 2; }],
+  dm29: [['-7,10', '-1,1', '4,-6', '5,-8'], () => { for (const x of range(-20, 20)) for (const y of range(-20, 20)) if ((x - 3) / 2 === 1 && (y + 4) / 2 === -2) return `${x},${y}`; }],
+  dm30: [[5, 7.5, 15, 45], () => (Math.PI * 36 * 10) / (Math.PI * 9 * 8 / 3)],
+  dm31: [[12 / 13, 5 / 13, 5 / 12, 13 / 12], () => Math.cos(Math.atan(5 / 12))],
+  dm32: [[5 / 16, 5 / 14, 25 / 64, 3 / 5], () => { let a = 0, n = 0; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if (i !== j) { n++; if (i < 5 && j < 5) a++; } return a / n; }],
+  dm33: [[512, 336, 56, 24], () => { let n = 0; for (let a = 0; a < 8; a++) for (let b = a + 1; b < 8; b++) for (let c = b + 1; c < 8; c++) n++; return n; }],
+  dm34: [['+,+', '=,=', '=,+', '+,='], () => { const s = [[4, 6, 7, 9, 14], [4, 6, 7, 9, 24]], mean = l => l.reduce((a, b) => a + b) / 5, d = (x, y) => y > x ? '+' : y < x ? '-' : '='; return `${d(mean(s[0]), mean(s[1]))},${d(s[0][2], s[1][2])}`; }],
+  dm35: [[63 / 170, 95 / 170, 63 / 95, 63 / 90], () => 63 / (32 + 63)]
+};
+for (const q of A.DIAG.M.questions) {
+  const s = solve[q.id]; assert(s, 'no solver for ' + q.id); let hits;
+  if (Array.isArray(s)) { const v = s[1](); hits = s[0].map((c, i) => (typeof c === 'number' ? near(c, v) : c === v) ? i : -1).filter(i => i >= 0); }
+  else { const xs = range(-6.25, 6.25, .5); hits = s.choices.map((f, i) => xs.every(x => typeof f(x) === 'boolean' ? f(x) === s.target(x) : Math.abs(f(x) - s.target(x)) <= 1e-6 * Math.max(1, Math.abs(s.target(x)))) ? i : -1).filter(i => i >= 0); }
+  assert.deepStrictEqual(hits, [q.a], `${q.id}: computed ${hits}, key ${q.a}`);
+}
+/* 2. Structure */
+const ids = new Set(); const spread = {};
+for (const [sec, d] of Object.entries(A.DIAG)) for (const q of d.questions) {
+  assert(!ids.has(q.id)); ids.add(q.id); assert(q.c.length === 4 && new Set(q.c).size === 4, q.id); assert(A.skill(q.skill) && A.skill(q.skill).sec === sec, q.id);
+  assert.deepStrictEqual(Object.keys(q.no).map(Number).sort(), [0, 1, 2, 3].filter(i => i !== q.a), q.id + ' explanations');
+  for (const f of ['q', 'hand', 'hint', 'trap', 'd', 't']) assert(q[f], q.id + ' ' + f); if (sec === 'M') assert(['hand', 'desmos', 'mental'].includes(q.fast) && 'dz' in q, q.id);
+  if (q.st) assert(d.stimuli[q.st]); if (q.n && !q.whole) assert(d.stimuli[q.st].paras.join().includes(`{${q.n}`), q.id);
+  (spread[sec] = spread[sec] || [0, 0, 0, 0])[q.a]++;
+}
+const tested = new Set(Object.values(A.DIAG).flatMap(d => d.questions.map(q => q.skill))); assert(A.SKILLS.every(s => tested.has(s.id)), 'a skill has no question');
+A.SKILLS.forEach(s => s.pre.forEach(p => assert(A.skill(p) && A.skill(p).level <= s.level, `${s.id} needs ${p}`))); A.CARDS.forEach(c => assert(A.skill(c.skill)));
+assert.strictEqual(new Set(A.CARDS.map(c => c.id)).size, A.CARDS.length); A.INTRO.forEach(s => assert(s.c[s.a] && s.w));
+/* 3. Scoring */
+for (const t of Object.values(A.TABLES)) for (const [s, l] of Object.entries(t)) { assert.strictEqual(l.length, A.FACTS.sections[s].scored + 1); assert(l.every((v, i) => !i || v >= l[i - 1])); }
+assert.strictEqual(A.score.officialComposite({ E: 34, M: 31, R: 33 }), 33); assert.strictEqual(A.score.officialComposite({ E: 33, M: 32, R: 32 }), 32);
+const fill = f => Object.fromEntries(Object.entries(A.DIAG).map(([s, d]) => [s, { done: 1, ans: Object.fromEntries(d.questions.map((q, i) => [q.id, f(q, i)])) }]));
+const lo = A.score.all(fill(() => ({ n: 1 })), []), hi = A.score.all(fill(q => ({ c: q.a })), []), off = A.score.all(fill(() => ({ n: 1 })), [{ date: '2027-01-01', scores: { E: 30, M: 28, R: 29 } }]);
+assert(lo.c.mid < 14 && hi.c.lo >= 33 && off.c.mid > 24 && off.c.conf === 'Medium' && lo.c.hi < hi.c.lo);
+/* 4. Plan: many learners, no duplicate work, nothing on rest days, unfinished work never vanishes silently */
+let plans = 0;
+for (const hours of [1, 3, 6, 12, 25]) for (const days of [[6], [1, 3, 5], [0, 1, 2, 3, 4, 5, 6]]) for (const science of ['yes', 'no', 'unsure']) for (const date of [null, '2026-12-24', '2027-01-20', '2027-04-10', '2027-07-10']) for (const today of ['2026-12-22', '2026-12-23', '2027-01-15', '2027-03-30']) {
+  const dg = fill((q, i) => i % 3 ? { n: 1 } : { c: q.a }), res = A.score.skillResults(dg), est = A.score.all(dg, []), values = A.score.skillValues(res, est.s, science === 'yes'), done = new Set(['intro', 'diag:M', 'diag:E', 'diag:R', 'diag:S', 'review', 'learn:e-frag']);
+  const p = A.plan.build({ today, profile: { hours, days, science, testDate: date, start: '2026-12-22' }, done, doneAt: { 'learn:e-frag': '2026-12-22' }, results: res, values, frozen: null }); plans++;
+  if (p.over) { assert(date <= today); continue; }
+  const seen = new Set(), learned = new Set();
+  for (const d of p.days) { assert(days.includes(A.D.dow(d.date)) && d.date >= today && d.date < p.end); for (const t of d.tasks) { assert(!seen.has(t.id), 'duplicate ' + t.id); assert(!done.has(t.id)); seen.add(t.id); if (t.k === 'learn') learned.add(t.skill); } }
+  const need = values.filter(v => v.result !== 'right' && v.id !== 'e-frag').map(v => v.id); for (const id of need) assert(learned.has(id) || p.dropped.includes(id), 'lost ' + id);
+  for (const n of [2, 3, 4]) assert(seen.has('test:' + n) || p.skippedTests.includes(n), 'test lost');
+}
+/* 5. Storage: merge keeps the newest, import never erases, unknown buckets survive */
+const S = A.store; S.set('done', 'intro', { d: '2026-12-22' }); S.set('future', 'x', 1); const back = S.exportJSON(); S.set('done', 'learn:e-frag', { d: '2026-12-23' });
+assert.strictEqual(S.importJSON(back), 0); assert(S.get('done', 'learn:e-frag') && S.get('future', 'x') === 1); S.remove('done', 'intro'); S.importJSON(back); assert.strictEqual(S.get('done', 'intro'), undefined);
+assert.throws(() => S.importJSON('{}')); assert.throws(() => S.importJSON('nope'));
+console.log(`OK: ${A.DIAG.M.questions.length} Math answers recomputed; ${ids.size} questions, ${A.SKILLS.length} skills, ${A.CARDS.length} cards; ${plans} plans checked.`); console.log('Answer positions (A B C D):', JSON.stringify(spread));
+process.exit(0);

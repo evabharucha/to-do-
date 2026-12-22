@@ -31,16 +31,16 @@ const solve = {
   dm19: [[3, 5, 6, 22], () => { const f = x => x * x - 3, g = x => 2 * x + 1; return f(g(2)); }],
   dm20: [[0, 1, 2, 3], () => { const l = [x => -2 * x + 7, x => 2 * x - 1, x => -x / 2 + 4, x => -2 * x - 1].map((f, i) => f(2) === 3 && f(6) === -5 ? i : -1).filter(i => i >= 0); assert(l.length === 1); return l[0]; }],
   dm21: { choices: [[3, -2], [-3, -2], [-3, 2], [-2, -3]].map(([h, k]) => x => (x - h) ** 2 + k), target: x => (x + 3) ** 2 - 2 },
-  dm22: [[2, 2.5, 28, 8], () => range(.5, 100, .5).find(x => near(Math.log2(x) + Math.log2(4), 5))],
-  dm23: [[1.5, 2, 3, 6], () => range(-20, 20, .5).find(a => a && range(-10, 10, .5).some(r => near(a * r ** 2, 12) && near(a * r ** 5, 96)))],
+  dm22b: [[2, 2.5, 28, 8], () => range(.5, 100, .5).find(x => near(Math.log2(x) + Math.log2(4), 5))],
+  dm23b: [[1.5, 2, 3, 6], () => range(-20, 20, .5).find(a => a && range(-10, 10, .5).some(r => near(a * r ** 2, 12) && near(a * r ** 5, 96)))],
   dm24: [['4,180', '3,180', '4,720', '4,360'], () => { const f = d => 3 * Math.sin(2 * d * Math.PI / 180) + 1, xs = range(0, 360); const max = Math.max(...xs.map(f)); const per = range(1, 720).find(p => xs.every(x => Math.abs(f(x + p) - f(x)) < 1e-9)); return `${Math.round(max * 1e6) / 1e6},${per}`; }],
   dm25: [[60, 110 / 3, 30, 70 / 3], () => range(1, 90).find(x => (x + 10) + 2 * x + (180 - 100) === 180)],
   dm26: [[6 * Math.SQRT2, 6 * Math.sqrt(3), 12, 12 * Math.sqrt(3)], () => 6 / Math.sin(Math.PI / 6) * Math.sin(Math.PI / 3)],
-  dm27: [[36, 48, 54, 81], () => (1.5 * 4) * (1.5 * 6)],
+  dm27b: [[36, 48, 54, 81], () => (1.5 * 4) * (1.5 * 6)],
   dm28: [[Math.sqrt(12), 5, 12, 25], () => { const at = (x, y) => x * x + y * y - 6 * x + 4 * y - 12; const xs = range(-50, 50, .5).filter(x => near(at(x, -2), 0)); return (xs[1] - xs[0]) / 2; }],
   dm29: [['-7,10', '-1,1', '4,-6', '5,-8'], () => { for (const x of range(-20, 20)) for (const y of range(-20, 20)) if ((x - 3) / 2 === 1 && (y + 4) / 2 === -2) return `${x},${y}`; }],
   dm30: [[5, 7.5, 15, 45], () => (Math.PI * 36 * 10) / (Math.PI * 9 * 8 / 3)],
-  dm31: [[15 / 17, 8 / 17, 8 / 15, 15 / 8], () => Math.sin(Math.acos(8 / 17))],
+  dm31b: [[15 / 17, 8 / 17, 8 / 15, 15 / 8], () => Math.sin(Math.acos(8 / 17))],
   dm32: [[5 / 16, 5 / 14, 25 / 64, 3 / 5], () => { let a = 0, n = 0; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if (i !== j) { n++; if (i < 5 && j < 5) a++; } return a / n; }],
   dm33: [[512, 336, 56, 24], () => { let n = 0; for (let a = 0; a < 8; a++) for (let b = a + 1; b < 8; b++) for (let c = b + 1; c < 8; c++) n++; return n; }],
   dm34: [['+,+', '=,=', '=,+', '+,='], () => { const s = [[4, 6, 7, 9, 14], [4, 6, 7, 9, 24]], mean = l => l.reduce((a, b) => a + b) / 5, d = (x, y) => y > x ? '+' : y < x ? '-' : '='; return `${d(mean(s[0]), mean(s[1]))},${d(s[0][2], s[1][2])}`; }],
@@ -79,6 +79,8 @@ assert.strictEqual(A.score.officialComposite({ E: 33, M: 33, R: 32 }), 33); asse
 for (const s of 'EMRS') { const half = fill((q, i) => i % 2 ? { n: 1 } : { c: q.a }), e = A.score.section(s, half[s], []), raw = A.score.fromDiagnostic(s, half[s]).raw; for (const t of [1, 2]) { const v = A.TABLES[t][s][Math.round(raw)]; assert(e.lo <= v && v <= e.hi, `range ${s}`); }
   const before = A.score.fromDiagnostic(s, half[s]).raw, extra = { ...A.DIAG[s].questions[0], id: 'zz', x: true }; A.DIAG[s].questions.push(extra); half[s].ans.zz = { c: 9 }; assert.strictEqual(A.score.fromDiagnostic(s, half[s]).raw, before); A.DIAG[s].questions.pop(); }
 { const dg = fill(q => ({ c: q.a })), o = pred => [{ date: '2027-01-01', scores: { E: 24 }, pred: { E: pred } }], near2 = A.score.section('E', dg.E, o(25)).mid, far = A.score.section('E', dg.E, o(34)).mid; assert(Math.abs(far - 24) < Math.abs(near2 - 24)); }
+/* A question replaced after a section was finished is skipped, not counted as missed */
+{ const dg = fill(q => ({ c: q.a })), q = A.DIAG.M.questions[30]; delete dg.M.ans[q.id]; dg.M.ans.old = { c: 0 }; assert(!(q.skill in A.score.skillResults({ M: dg.M }))); assert.strictEqual(A.score.fromDiagnostic('M', dg.M).n, 34); }
 /* Current test format only */
 const F = A.FACTS.sections; assert.deepStrictEqual(['E', 'M', 'R', 'S'].map(s => [F[s].questions, F[s].minutes, F[s].scored]), [[50, 35, 40], [45, 50, 41], [36, 40, 27], [40, 40, 34]]);
 /* 4. Plan: many learners, no duplicate work, nothing on rest days, unfinished work never vanishes silently */

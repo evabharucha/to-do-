@@ -5,7 +5,7 @@ Technical rules for this folder. The owner's full request and the complete accur
 - Work in phases. Stop after each one and wait for the owner to say "next".
 - Trust the official practice tests first, then act.org, and nothing else, for test facts. Current enhanced ACT only.
 - Read `docs/style-guide.md` before writing a question. Never copy or lightly reword official questions, and never put official text in this repository or in the app.
-- Never rename or reuse a storage bucket, question id, card id, or skill id. Do not change what a published answer index means. Updates must not erase progress.
+- Never rename or reuse a storage bucket, question id, card id, or skill id. When a published question is replaced, give the new one a new id (for example `dm22b`), because someone may have answered the old one. Updates must not erase progress.
 - Choices use A B C D on odd questions and F G H J on even ones. Only the index is saved.
 - Tag anything harder than the real ACT with `x: true`.
 - Score estimates are ranges across both published tables. Composite = (E + M + R) / 3, with one half or more rounded up.

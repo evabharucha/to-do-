@@ -15,12 +15,14 @@ function result(q, a) {
   if (a.c !== q.a) return 'wrong';
   return a.g ? 'guess' : 'right';
 }
+/* A finished section has a record for every question it asked. A question without one was added or replaced later, so skip it. */
+const asked = (sec, rec) => ACT.DIAG[sec].questions.filter(q => rec.ans[q.id]);
 /* answers: { E: {done, ans}, ... } -> { skillId: result } with the weaker result kept */
 function skillResults(diag) {
   const order = ['new', 'wrong', 'blank', 'guess', 'right'], out = {};
   for (const sec of Object.keys(ACT.DIAG)) {
     const r = diag[sec]; if (!r || !r.done) continue;
-    for (const q of ACT.DIAG[sec].questions) {
+    for (const q of asked(sec, r)) {
       const s = result(q, r.ans[q.id]);
       if (!out[q.skill] || order.indexOf(s) < order.indexOf(out[q.skill])) out[q.skill] = s;
     }
@@ -33,7 +35,7 @@ function share(sec, id) { const cs = cats(sec), tot = cs.reduce((s, [, c]) => s 
 /* Diagnostic -> expected raw score with an error band. Questions tagged x (harder than the real ACT) never count. */
 function fromDiagnostic(sec, rec) {
   if (!rec || !rec.done) return null;
-  const qs = ACT.DIAG[sec].questions.filter(q => !q.x), scored = F().sections[sec].scored;
+  const qs = asked(sec, rec).filter(q => !q.x), scored = F().sections[sec].scored;
   const credit = {}; let sum = 0;
   for (const q of qs) {
     const c = ACT.skill(q.skill).cat, v = CREDIT[result(q, rec.ans[q.id])];
@@ -106,6 +108,6 @@ function skillValues(results, est, includeScience) {
   }
   return out.sort((a, b) => b.value - a.value || (a.id < b.id ? -1 : 1));
 }
-ACT.score = { result, skillResults, fromDiagnostic, section, composite, officialComposite, fromMisses, missedBy, OFF_BY, skillValues, rawToScale, rawFor, share, cats,
+ACT.score = { result, asked, skillResults, fromDiagnostic, section, composite, officialComposite, fromMisses, missedBy, OFF_BY, skillValues, rawToScale, rawFor, share, cats,
   all(diag, officials) { const s = {}; for (const k of ['E', 'M', 'R', 'S']) s[k] = section(k, diag[k], officials); return { s, c: composite(s) }; } };
 }

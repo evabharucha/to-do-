@@ -16,7 +16,7 @@ const diag = () => Object.fromEntries(['E', 'M', 'R', 'S'].map(s => [s, S.get('d
 const officials = () => S.entries('official').map(([id, v]) => ({ id, ...v })).sort((a, b) => a.date < b.date ? 1 : -1);
 const logs = () => S.buckets().filter(b => b.startsWith('log-')).flatMap(b => S.entries(b).map(([, v]) => v));
 const wantsSci = p => p && p.science !== 'no';
-const misses = () => { const d = diag(), out = []; for (const s of ['M', 'E', 'R', 'S']) if (d[s] && d[s].done) for (const q of ACT.DIAG[s].questions) { const r = SC.result(q, d[s].ans[q.id]); out.push({ q, sec: s, r, a: d[s].ans[q.id] || {} }); } return out; };
+const misses = () => { const d = diag(), out = []; for (const s of ['M', 'E', 'R', 'S']) if (d[s] && d[s].done) for (const q of SC.asked(s, d[s])) { const r = SC.result(q, d[s].ans[q.id]); out.push({ q, sec: s, r, a: d[s].ans[q.id] || {} }); } return out; };
 const needsWork = () => misses().filter(m => m.r !== 'right');
 const qnum = (sec, id) => ACT.DIAG[sec].questions.findIndex(q => q.id === id) + 1;
 const reviewed = id => !!S.get('errors', id);

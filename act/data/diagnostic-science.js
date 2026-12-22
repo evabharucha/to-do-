@@ -70,7 +70,7 @@ questions: [
   hint:'Lemon juice is acidic. Is its pH high or low?',
   hand:'On the pH scale, 7 is neutral and lower numbers are more acidic. The lowest pH is 3.',
   no:{0:'pH 9 is above 7, so it is basic, the opposite of acidic.',1:'pH 7 is neutral.',2:'pH 5 is acidic, but pH 3 is lower.'} },
-{ id:'ds07', st:'s2', skill:'s-view', d:2, t:65, trap:'Mixed up the two views',
+{ id:'ds07b', st:'s2', skill:'s-view', d:2, t:65, trap:'Mixed up the two views',
   q:'Which of the following findings, if true, would support the explanation of Scientist 1 and weaken the explanation of Scientist 2?',
   c:['There is no layer of salt and there are no springs beneath the lake.','The saltiest water in the lake is found next to springs in the lake floor.','Water leaves the lake only by evaporation.','The rivers that flow into the lake carry no dissolved salt.'], a:0,
   hint:'What must be under the lake for Scientist 2 to be right?',

@@ -73,4 +73,30 @@ c('c67','s-design','Independent or dependent variable: which one do they measure
 c('c68','s-control','How do you test the effect of one factor?','Compare two trials that differ only in that factor.'),
 c('c69','s-know','On the pH scale, what is acidic and what is neutral?','Below 7 is acidic, 7 is neutral, and above 7 is basic.')
 ];
+/* Desmos cards. dz names the Academy lesson that must be finished before the card appears. */
+const z = (id, dz, skill, f, b) => ACT.CARDS.push({ id, dz, skill, f, b });
+z('c70','d02','m-arith','Desmos: how do you type the square of negative 5?','<kbd>(-5)^2</kbd>, with parentheses. Without them you get -25.');
+z('c71','d02','m-exp','Desmos: you typed an exponent, and now you want to add 1 to the whole thing. What do you press first?','The right arrow, to leave the exponent.');
+z('c72','d04','m-quad','Desmos: the graph is not on the screen. What should you try?','Zoom out, or type a window under the wrench (Graph Settings). An empty screen does not mean "no answer."');
+z('c73','d05','m-systems','Desmos: how do you read the point where two graphs cross?','Click one of the graphs, then click the gray dot where they meet.');
+z('c74','d06','m-quad','Desmos: where are the zeros of a graph?','Where the curve meets the x-axis. Click the curve, then the gray dots there.');
+z('c75','d07','m-quad','Desmos: a question asks for the greatest value. Which number of the top point is it?','The y-value. The x-value tells you when it happens.');
+z('c76','d08','m-rational','Desmos: how can you solve any equation in x without algebra?','Graph the left side and the right side as two <kbd>y=</kbd> lines. The x-value of the crossing point is the solution.');
+z('c77','d10','m-func',R`Desmos: how do you test the choices 1, 2, 3, and 4 in one line, if your rule is $f(x)$?`,'<kbd>f([1,2,3,4])</kbd>');
+z('c78','d11','m-poly','Desmos: how do you know that two expressions are equivalent?','Their graphs lie exactly on top of each other everywhere.');
+z('c79','d12','m-ineq','Desmos: what does a dashed edge on shading mean?','Points on the edge are not included. The sign is < or >.');
+z('c80','d14','m-func',R`Desmos: how do you find $f(g(2))$?`,'Type <kbd>f(x)=</kbd> and <kbd>g(x)=</kbd> with their rules, then <kbd>f(g(2))</kbd>.');
+z('c81','d15','m-func','Desmos: how do you draw a rule only for x less than 3?','Put the condition in curly braces after it: <kbd>y=x^2{x&lt;3}</kbd>.');
+z('c82','d16','m-quad','Desmos: a question has an unknown constant k. What can you use?','A slider. Drag it to see roughly where the answer is, then type the choices for k to check exactly.');
+z('c83','d17','m-circle','Desmos: how do you find the center of a circle from its graph?','Click its highest and lowest points. The center is halfway between them, and the radius is half the distance.');
+z('c84','d18','m-seq','Desmos: how do you add 5 + 8 + 11 and so on up to 50?','<kbd>total([5,8...50])</kbd>');
+z('c85','d19','m-avg','Desmos: how do you find the median of a list?','<kbd>median([</kbd>, the numbers, <kbd>])</kbd>. They do not have to be in order.');
+z('c86','d20','m-count','Desmos: groups of 3 from 10 people. What do you type?','<kbd>nCr(10,3)</kbd>. Use nPr only when order matters.');
+z('c87','d21','m-num','Desmos: which functions give the greatest common factor and the least common multiple?','<kbd>gcd(a,b)</kbd> and <kbd>lcm(a,b)</kbd>');
+z('c88','d22','m-linefn','Desmos: what do you type to fit a line to a table?','<kbd>y_1~mx_1+b</kbd>. Use the wavy sign, not an equals sign.');
+z('c89','d23','m-quad','Desmos: how many points do you need to find a quadratic by regression?','Three. A line needs two.');
+z('c90','d24','m-trig','Desmos on the ACT: is it in degrees or radians when it opens?','Degrees. To check, type <kbd>sin(30)</kbd>. You should get 0.5.');
+z('c91','d24','m-trig','Desmos on the ACT: sec, csc, and cot are turned off. How do you find sec 40°?','<kbd>1/cos(40)</kbd>. Use 1/sin for csc and 1/tan for cot.');
+z('c92','d25','m-trigfn','Desmos: a sine graph looks like a straight line. What is wrong?','The window is too narrow. In degrees, set x from 0 to 360.');
+z('c93','d26','m-lineq','About how long do you have for each Math question?','About 67 seconds: 50 minutes for 45 questions.');
 }

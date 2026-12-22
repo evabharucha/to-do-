@@ -12,3 +12,6 @@ Technical rules for this folder. The owner's full request and the complete accur
 - No placeholders, filler, invented facts, or promised scores.
 - Before publishing: `node tools/verify.js`, then the overlap check in the style guide, then a blind re-solve of new questions.
 - End each phase with an accuracy audit table: official fact, what the app does, source, pass or fail. List what could not be verified.
+- Changing how a published template uses its random numbers changes what an old `template~seed` shows. Give a reworked template a new id instead. Wording fixes are fine.
+- After changing Math templates, run `node tools/solve-bank.js 600` and add a solver for each new template.
+- The page cannot embed real Desmos. Never call the backup grapher Desmos.

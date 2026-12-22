@@ -6,7 +6,7 @@ const OFFICIAL_SD = 2;          /* ACT's framework cites about 2 points of error
 const F = () => ACT.FACTS;
 const CREDIT = { right: 1, guess: .5, wrong: 0, blank: 0, new: .25 };
 /* What one diagnostic answer suggests about the chance of a right answer on that skill. */
-const P = { right: .85, guess: .5, wrong: .35, blank: .35, new: .25 };
+const P = { right: .85, guess: .5, wrong: .35, blank: .35, new: .25, once: .7, mastered: .9 };
 
 function result(q, a) {
   if (!a) return 'blank';
@@ -33,12 +33,14 @@ function cats(sec) { return Object.entries(F().categories).filter(([, c]) => c.s
 function share(sec, id) { const cs = cats(sec), tot = cs.reduce((s, [, c]) => s + c.mid, 0); return F().categories[id].mid / tot; }
 
 /* Diagnostic -> expected raw score with an error band. Questions tagged x (harder than the real ACT) never count. */
-function fromDiagnostic(sec, rec) {
+function fromDiagnostic(sec, rec, practice) {
   if (!rec || !rec.done) return null;
   const qs = asked(sec, rec).filter(q => !q.x), scored = F().sections[sec].scored;
   const credit = {}; let sum = 0;
   for (const q of qs) {
-    const c = ACT.skill(q.skill).cat, v = CREDIT[result(q, rec.ans[q.id])];
+    const c = ACT.skill(q.skill).cat, e = practice && practice[q.skill], own = CREDIT[result(q, rec.ans[q.id])];
+    /* Five or more quiz or mixed answers on a skill outweigh its one diagnostic question */
+    const v = e ? .25 * own + .75 * Math.min(.9, e.p) : own;
     (credit[c] = credit[c] || []).push(v); sum += v;
   }
   const secP = (sum + .4) / (qs.length + 1);
@@ -62,8 +64,8 @@ const OFF_BY = 2, DISCOUNT = .25;   /* a prediction wrong by more than 2 points 
 
 /* officials: [{date, scores:{E,M,R,S}, pred:{E,M,R,S,C}}]. The two published tables differ, so the low end of the
    range uses the harsher table and the high end uses the kinder one. */
-function section(sec, rec, officials) {
-  const d = fromDiagnostic(sec, rec), parts = [];
+function section(sec, rec, officials, practice) {
+  const d = fromDiagnostic(sec, rec, practice), parts = [];
   if (d) {
     const at = (raw, pick) => pick(...forms(sec).map(t => interp(t, raw)));
     const mid = rawToScale(sec, d.raw), lo = at(d.raw - Z * d.sd, Math.min), hi = at(d.raw + Z * d.sd, Math.max);
@@ -109,5 +111,5 @@ function skillValues(results, est, includeScience) {
   return out.sort((a, b) => b.value - a.value || (a.id < b.id ? -1 : 1));
 }
 ACT.score = { result, asked, skillResults, fromDiagnostic, section, composite, officialComposite, fromMisses, missedBy, OFF_BY, skillValues, rawToScale, rawFor, share, cats,
-  all(diag, officials) { const s = {}; for (const k of ['E', 'M', 'R', 'S']) s[k] = section(k, diag[k], officials); return { s, c: composite(s) }; } };
+  all(diag, officials, practice) { const s = {}; for (const k of ['E', 'M', 'R', 'S']) s[k] = section(k, diag[k], officials, practice); return { s, c: composite(s) }; } };
 }

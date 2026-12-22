@@ -7,6 +7,7 @@ const SECS = ACT.FACTS.sections, NAME = { E: 'English', M: 'Math', R: 'Reading',
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const $ = (q, el = document) => el.querySelector(q);
 const main = $('#main');
+let C = null;   /* lessons, practice, and Desmos Academy: see course.js */
 let route = '', timerTick = null, runState = null, cardRun = null, budget = 0, tries = {}, toastT = null, studyFrom = 0;
 
 /* ---------- Data access ---------- */
@@ -23,13 +24,13 @@ const reviewed = id => !!S.get('errors', id);
 
 function model() {
   const p = profile(); if (!p) return null;
-  const dm = doneMap(), dg = diag(), off = officials(), est = SC.all(dg, off), results = SC.skillResults(dg);
+  const dm = doneMap(), dg = diag(), off = officials(), est = SC.all(dg, off, C.evidence()), results = C.merge(SC.skillResults(dg));
   const values = SC.skillValues(results, est.s, p.science === 'yes'), today = D.today();
   const done = new Set(Object.keys(dm)), doneAt = Object.fromEntries(Object.entries(dm).map(([k, v]) => [k, v.d]));
   const nothingToReview = Object.keys(dg).length > 0 && !needsWork().length;
   const spent = logs().filter(l => l.d === today).reduce((a, l) => a + l.min, 0);
-  const sig = [p.testDate, p.hours, p.days.join(''), p.science, Object.values(dg).filter(x => x.done).length, done.has('review')].join('|');
-  const args = { today, profile: p, done, doneAt, results, values, nothingToReview, spent };
+  const sig = [p.testDate, p.hours, p.days.join(''), p.science, Object.values(dg).filter(x => x.done).length, done.has('review'), p.format, 'phase2'].join('|');
+  const args = { today, profile: p, done, doneAt, results, values, nothingToReview, spent, mastery: C.mastery() };
   let fr = S.get('today', today);
   if (!fr || fr.sig !== sig) {
     const fresh = PL.build({ ...args, frozen: null }), first = fresh.days && fresh.days[0] && fresh.days[0].date === today ? fresh.days[0].tasks.map(t => t.id) : [];
@@ -64,11 +65,11 @@ function missedDays(p) {
 }
 
 /* ---------- Pieces ---------- */
-const STATUS = { right: ['Solid', 'solid'], guess: ['Unsure', 'half'], wrong: ['Missed', 'miss'], blank: ['Left blank', 'miss'], new: ['Not learned yet', 'fresh'], untested: ['Not checked', 'none'] };
+const STATUS = { right: ['Solid', 'solid'], guess: ['Unsure', 'half'], wrong: ['Missed', 'miss'], blank: ['Left blank', 'miss'], new: ['Not learned yet', 'fresh'], once: ['Passed once', 'half'], mastered: ['Mastered', 'solid'], untested: ['Not checked', 'none'] };
 const bub = r => `<span class="b ${STATUS[r || 'untested'][1]}"></span>`;
 function skillMap(m, link) {
   const secs = ['M', 'E', 'R'].concat(wantsSci(m.p) ? ['S'] : []);
-  const row = s => { const l = ACT.SKILLS.filter(k => k.sec === s), ok = l.filter(k => m.results[k.id] === 'right').length, tested = l.some(k => m.results[k.id]);
+  const row = s => { const l = ACT.SKILLS.filter(k => k.sec === s), ok = l.filter(k => PL.SOLID.includes(m.results[k.id])).length, tested = l.some(k => m.results[k.id]);
     return `<div class="sheet-row"><span class="sheet-name">${NAME[s]}</span><span class="bubbles" role="img" aria-label="${NAME[s]}: ${tested ? `${ok} of ${l.length} skills solid` : `${l.length} skills, not checked yet`}">${l.map(k => `<span title="${esc(k.name)}: ${STATUS[m.results[k.id] || 'untested'][0]}">${bub(m.results[k.id])}</span>`).join('')}</span><span class="sheet-n">${tested ? `${ok}/${l.length}` : `${l.length}`}</span></div>`; };
   return `<div class="sheet"><h2>${link ? '<a href="#skills">Your skill sheet</a>' : 'Your skill sheet'}</h2>${secs.map(row).join('')}<p class="key">${['right', 'guess', 'wrong', 'new', 'untested'].map(r => `<span>${bub(r)} ${STATUS[r][0]}</span>`).join('')}</p></div>`;
 }
@@ -86,6 +87,7 @@ const verdictText = m => {
   else { const e = D.add(m.today, Math.ceil(P.goalMin / 60 / p.hours * 7)); out.push(`<b>Your timeline is too short for this goal.</b> You have about ${h(P.haveMin)} hours, and the full workload is about ${h(P.goalMin)} hours. At ${p.hours} hours a week you would need until about ${D.fmt(e, { month: 'long', year: 'numeric' })}. ${P.booked ? 'Consider a later test date, more hours each week, or treating this test as a first attempt.' : ''}`); }
   const c = est.c; if (c && p.goal - c.mid >= 6) out.push(`Your current estimate is ${c.lo} to ${c.hi}, so a ${p.goal} is a jump of roughly ${Math.round(p.goal - c.mid)} points. That is very large. Finishing this plan makes it possible to try, but it does not guarantee it. Your official practice tests will show whether you are on pace.`);
   if (P.dropped.length) out.push(`${plural(P.dropped.length, 'skill')} will not fit before the test. The plan leaves out the lowest-value ones: ${P.dropped.slice(0, 5).map(i => esc(ACT.skill(i).name)).join('; ')}${P.dropped.length > 5 ? '; and others' : ''}.`);
+  if (P.droppedDz) out.push(`${plural(P.droppedDz, 'Desmos lesson')} will not fit either. You can still open any of them from the Desmos tab.`);
   return out;
 };
 
@@ -117,7 +119,7 @@ function chooseTasks(m) {
   const out = []; let t = budget;
   for (const x of left) if (x.min <= t) { out.push(x); t -= x.min; }
   /* With 10 minutes or more to spare, start a longer task that saves as it goes */
-  if (t >= 10) { const x = left.find(y => !out.includes(y) && ['learn', 'diag', 'review'].includes(y.k)); if (x) out.push({ ...x, part: t }); }
+  if (t >= 10) { const x = left.find(y => !out.includes(y) && ['learn', 'diag', 'review', 'dz'].includes(y.k)); if (x) out.push({ ...x, part: t }); }
   if (!out.length) out.push({ ...PL.task('cards:' + m.today), extra: true });
   return out;
 }
@@ -138,20 +140,20 @@ function vToday() {
   <div class="cols"><section><h2>${budget ? `Your ${budget}-minute session` : 'Today'}</h2><ul class="tasks">${(budget ? pick : m.list).map(taskRow).join('') || '<li class="fine">Nothing is scheduled today. It is a rest day.</li>'}</ul><p><button class="link" data-act="more">Add another task to today</button></p></section>
   <section><h2>Estimated Composite</h2>${m.est.c ? bar('Composite', m.est.c) + `<p class="fine">Unofficial. The mark on the bar is 33. <a href="#scores">How this is worked out</a></p>` : `<p>${diagDone ? '' : 'Finish the Math, English, and Reading diagnostics to see your first estimate.'}</p>`}
     <dl class="facts"><div><dt>This week</dt><dd>${mins(wkm)} <span class="fine">of ${m.p.hours} h</span></dd></div><div><dt>Study streak</dt><dd>${plural(st, 'day')}</dd></div><div><dt>${P.booked ? 'Until your test' : 'Until target date'}</dt><dd>${plural(P.left, 'day')}</dd></div></dl></section></div>
-  ${diagDone ? `<section><h2>Where your points are</h2><p>These skills are worth the most to you right now, based on how often they are tested and how your diagnostic went.</p>${valueList(m, 5)}</section>` : ''}
+  ${diagDone ? `<section><h2>Where your points are</h2><p>These skills are worth the most to you right now, based on how often they are tested and on your diagnostic and quizzes.</p>${valueList(m, 5)}</section>` : ''}
   <div class="cols"><section><h2>Milestones</h2>${milestones(m)}</section><section><h2>Weekly summary</h2>${weekly(m)}</section></div>`;
 }
 function valueList(m, n) {
-  const l = m.values.filter(v => v.result !== 'right').slice(0, n), max = l.length ? l[0].value : 1;
+  const l = m.values.filter(v => !PL.SOLID.includes(v.result)).slice(0, n), max = l.length ? l[0].value : 1;
   return l.length ? `<ol class="vals">${l.map(v => { const s = ACT.skill(v.id); return `<li><a href="#skill-${v.id}"><span><b>${esc(s.name)}</b> <span class="fine">${NAME[s.sec]}, ${STATUS[v.result][0].toLowerCase()}</span></span><span class="vbar" aria-hidden="true"><i style="width:${v.value / max * 100}%"></i></span><span class="fine">about ${v.questions.toFixed(1)} scored ${v.questions.toFixed(1) === '1.0' ? 'question' : 'questions'} per test</span></a></li>`; }).join('')}</ol><p class="fine">ACT publishes how often each category is tested, not each skill. The app splits each category among its skills, so treat these counts as estimates.</p>` : '<p>No weak skills showed up in the diagnostic. Timed official tests will find the next ones.</p>';
 }
 function milestones(m) {
   const learned = [...m.done].filter(x => x.startsWith('learn:')).length, kept = S.entries('cards').filter(([, c]) => c.box >= 3).length, rev = S.entries('errors').length, offs = m.off.filter(o => o.full).length, need = needsWork().length;
-  const l = [['Learn how the ACT works', +m.done.has('intro'), 1], ['Finish the diagnostic', ['M', 'E', 'R'].filter(s => m.dg[s] && m.dg[s].done).length, 3], ['Review every diagnostic miss', Math.min(rev, need), need || 1], ['Study 10 skills', Math.min(learned, 10), 10], ['Remember 25 cards for a week or longer', Math.min(kept, 25), 25], ['Take 3 full official tests', Math.min(offs, 3), 3]];
+  const l = [['Learn how the ACT works', +m.done.has('intro'), 1], ['Finish the diagnostic', ['M', 'E', 'R'].filter(s => m.dg[s] && m.dg[s].done).length, 3], ['Review every diagnostic miss', Math.min(rev, need), need || 1], ['Study 10 skills', Math.min(learned, 10), 10], ['Master 5 Math skills', Math.min(5, Object.values(C.mastery()).filter(x => x.state === 'mastered').length), 5], ['Learn 10 Desmos techniques', Math.min(10, [...m.done].filter(x => x.startsWith('dz:')).length), 10], ['Remember 25 cards for a week or longer', Math.min(kept, 25), 25], ['Take 3 full official tests', Math.min(offs, 3), 3]];
   return `<ul class="miles">${l.map(([t, a, b]) => `<li class="${a >= b ? 'done' : ''}"><span class="b ${a >= b ? 'solid' : a ? 'half' : 'none'}" aria-hidden="true"></span><span>${t}</span><span class="fine">${a >= b ? 'Done' : `${a} of ${b}`}</span></li>`).join('')}</ul>`;
 }
 function weekly(m) {
-  const w0 = D.monday(m.today), w1 = D.add(w0, -7), sum = (a, b) => { const l = logs().filter(x => x.d >= a && x.d < b); return { min: l.reduce((s, x) => s + x.min, 0), days: new Set(l.map(x => x.d)).size, learn: l.filter(x => ['learn', 'again', 'final'].includes(x.k)).length, cards: l.filter(x => x.k === 'cards').reduce((s, x) => s + (x.n || 0), 0) }; };
+  const w0 = D.monday(m.today), w1 = D.add(w0, -7), sum = (a, b) => { const l = logs().filter(x => x.d >= a && x.d < b); return { min: l.reduce((s, x) => s + x.min, 0), days: new Set(l.map(x => x.d)).size, learn: l.filter(x => ['learn', 'again', 'final', 'quiz', 'dz'].includes(x.k)).length, cards: l.filter(x => x.k === 'cards').reduce((s, x) => s + (x.n || 0), 0) }; };
   const a = sum(w0, D.add(w0, 7)), b = sum(w1, w0), had = b.min > 0;
   return `<table class="data"><thead><tr><th></th><th>This week</th>${had ? '<th>Last week</th>' : ''}</tr></thead><tbody>${[['Study time', mins(a.min), mins(b.min)], ['Days studied', a.days, b.days], ['Skill sessions', a.learn, b.learn], ['Cards recalled', a.cards, b.cards]].map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td>${had ? `<td>${r[2]}</td>` : ''}</tr>`).join('')}</tbody></table>`;
 }
@@ -163,7 +165,7 @@ function vPlan() {
   const nx = !P.booked && ACT.FACTS.testDates.find(t => t.date >= P.end);
   return head('Your study plan', P.booked ? `${plural(P.left, 'day')} until your test on ${D.fmt(P.end, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}.` : `No test is booked, so this plan aims for ${D.fmt(P.end, { month: 'long', day: 'numeric', year: 'numeric' })}, when the full workload would be finished.`) +
   `<section class="note ${P.verdict}">${['M', 'E', 'R'].every(s => (m.dg[s] || {}).done) ? '' : '<p>You have not finished the diagnostic, so this plan assumes that every skill needs work. It will adjust when you finish.</p>'}${verdictText(m).map(t => `<p>${t}</p>`).join('')}${!P.booked ? `<p>${nx ? `The first national test after that is ${D.fmt(nx.date, { month: 'long', day: 'numeric', year: 'numeric' })}. Register by ${D.fmt(nx.register, { month: 'long', day: 'numeric' })}.` : 'That is after the last national date ACT has listed in this app. Check act.org for the next school year.'}</p>` : ''}
-    <details><summary>How the workload is estimated</summary><p>${plural(P.weak, 'skill')} still need work. The app allows ${PL.LEN.learn} minutes to learn each, ${PL.LEN.again} minutes to return to it, and ${PL.PRACTICE} minutes of practice, then adds official timed sections and three full tests with reviews. These allowances are this app's planning assumptions. ACT does not publish how many hours a given score takes.</p></details><p><a href="#setup">Change your date, hours, or days</a></p></section>
+    <details><summary>How the workload is estimated</summary><p>${plural(P.weak, 'skill')} still need work. The app allows ${PL.LEN.learn} minutes to learn each, ${PL.LEN.again} minutes to return to it, and ${PL.PRACTICE} minutes of practice, then adds ${PL.LEN.dz} minutes for each Desmos lesson, official timed sections and three full tests with reviews. These allowances are this app's planning assumptions. ACT does not publish how many hours a given score takes.</p></details><p><a href="#setup">Change your date, hours, or days</a></p></section>
   <section><h2>Five stages</h2><ol class="stages">${P.stages.map(s => `<li><div><b>${s.name}</b><p>${s.what}</p></div><div class="stage-r"><span>${s.when ? (s.when[0] === s.when[1] ? D.fmt(s.when[0], { month: 'short', day: 'numeric' }) : `${D.fmt(s.when[0], { month: 'short', day: 'numeric' })} to ${D.fmt(s.when[1], { month: 'short', day: 'numeric' })}`) : (s.n && s.n[0] >= s.n[1] ? 'Finished' : 'Does not fit yet')}</span>${s.n ? `<span class="fine">${s.n[0]} of ${s.n[1]} ${s.unit}</span>` : ''}</div></li>`).join('')}</ol>${P.skippedTests.length ? `<p>${plural(P.skippedTests.length, 'full official test')} will not fit before the test date.</p>` : ''}</section>
   <section><h2>Week by week</h2><p>If you miss a day, the unfinished work moves forward by itself.</p>${Object.entries(weeks).map(([w, ds], i) => `<details class="week" ${i === 0 ? 'open' : ''}><summary><b>Week of ${D.fmt(w, { month: 'long', day: 'numeric' })}</b><span class="fine">${[...new Set(ds.map(d => d.stage))].join(', ')}, ${mins(Math.round(ds.reduce((a, d) => a + d.tasks.reduce((x, t) => x + t.min, 0), 0)))}</span></summary>${ds.map(d => `<div class="day"><h3>${d.date === m.today ? 'Today' : D.fmt(d.date)}</h3><ul>${d.tasks.map(t => `<li class="${m.done.has(t.id) ? 'done' : ''}"><a href="#${t.go}">${t.tag ? t.tag + ': ' : ''}${esc(t.title)}</a> <span class="fine">${m.done.has(t.id) ? 'done' : mins(t.min)}</span></li>`).join('')}</ul></div>`).join('')}</details>`).join('')}</section>`;
 }
@@ -178,13 +180,14 @@ const taskFor = (m, id) => { const t = m.list.find(t => t.skill === id && !t.don
 function vSkill(id) {
   const k = ACT.skill(id); if (!k) return vSkills();
   const m = model(), r = m.results[id], pre = k.pre.map(ACT.skill), qs = misses().filter(x => x.q.skill === id), cards = ACT.CARDS.filter(c => c.skill === id), t = taskFor(m, id), n = m.done.has(t);
+  const course = C.skillPanel(id, m);
   studyFrom = Date.now();
-  return `<p class="crumb"><a href="#skills">Skills</a> / ${NAME[k.sec]}</p>` + head(esc(k.name), `${bub(r)} ${STATUS[r || 'untested'][0]}${r ? ' on the diagnostic' : ''}`) +
+  return `<p class="crumb"><a href="#skills">Skills</a> / ${NAME[k.sec]}</p>` + head(esc(k.name), `${bub(r)} ${STATUS[r || 'untested'][0]}`) +
   `<div class="cols lesson"><section><h2>What it is</h2><p>${rich(k.what)}</p><h2>Remember this</h2><p class="rule">${rich(k.rule)}</p><h2>On the test</h2><p>${rich(k.why)}</p>
     ${pre.length ? `<h2>Know these first</h2><ul class="skills">${pre.map(p => `<li><a href="#skill-${p.id}">${bub(m.results[p.id])}<span>${esc(p.name)}</span><span class="fine">${STATUS[m.results[p.id] || 'untested'][0]}</span></a></li>`).join('')}</ul>` : ''}
     ${cards.length ? `<h2>Quick recall</h2>${cards.map(c => `<details class="qa"><summary>${rich(c.f)}</summary><p>${rich(c.b)}</p></details>`).join('')}` : ''}
     ${qs.length ? `<h2>From your diagnostic</h2><p><a href="#review-${qs[0].q.id}">See the question, your answer, and the explanation</a></p>` : ''}</section>
-  <section><div id="tutor-box"></div><div class="panel"><p>${n ? 'You finished a session on this skill today.' : 'When you can explain the rule in your own words and get two tutor questions right, mark this session done.'}</p>${n ? '' : `<button class="btn" data-act="study-done" data-id="${t}">Mark session done</button>`}<p class="fine">A session shows that you studied. It does not mark the skill as solid.</p></div></section></div>`;
+  <section>${course || ''}<div id="tutor-box"></div>${course ? '' : `<div class="panel"><p>${n ? 'You finished a session on this skill today.' : 'When you can explain the rule in your own words and get two tutor questions right, mark this session done.'}</p>${n ? '' : `<button class="btn" data-act="study-done" data-id="${t}">Mark session done</button>`}<p class="fine">A session shows that you studied. It does not mark the skill as solid.</p></div>`}</section></div>`;
 }
 function mountSkill(id) {
   const k = ACT.skill(id), box = $('#tutor-box'); if (!k || !box) return;
@@ -278,10 +281,10 @@ function mountReview() {
 /* ---------- Cards: spaced repetition ---------- */
 const GAPS = [0, 1, 3, 7, 14, 30, 60];
 function cardQueue(m) {
-  const t = m.today, st = Object.fromEntries(S.entries('cards')), okSec = c => wantsSci(m.p) || ACT.skill(c.skill).sec !== 'S';
+  const t = m.today, st = Object.fromEntries(S.entries('cards')), okSec = c => (wantsSci(m.p) || ACT.skill(c.skill).sec !== 'S') && (!c.dz || m.done.has('dz:' + c.dz));
   const due = ACT.CARDS.filter(c => st[c.id] && st[c.id].due <= t && okSec(c)).sort((a, b) => st[a.id].due < st[b.id].due ? -1 : 1);
   const newToday = Object.values(st).filter(c => c.first === t).length, rank = Object.fromEntries(m.values.map((v, i) => [v.id, i])), lvl = c => ACT.skill(c.skill).level;
-  const fresh = ACT.CARDS.filter(c => !st[c.id] && okSec(c)).sort((a, b) => lvl(a) - lvl(b) || (rank[a.skill] ?? 99) - (rank[b.skill] ?? 99));
+  const fresh = ACT.CARDS.filter(c => !st[c.id] && okSec(c)).sort((a, b) => !!b.dz - !!a.dz || lvl(a) - lvl(b) || (rank[a.skill] ?? 99) - (rank[b.skill] ?? 99));
   return { due, fresh, allow: Math.max(0, 6 - newToday), st };
 }
 function startCards(m, more) { const q = cardQueue(m), ids = [...q.due, ...q.fresh.slice(0, more ? 6 : q.allow)].slice(0, 30).map(c => c.id); cardRun = { q: ids, flip: false, n: 0, right: 0, t0: Date.now(), date: m.today }; }
@@ -290,7 +293,7 @@ function vCards() {
   const c = cardRun, card = ACT.CARDS.find(x => x.id === c.q[0]), st = cardQueue(m);
   if (!card) {
     const seen = Object.keys(st.st).length, next = Object.values(st.st).map(x => x.due).filter(d => d > m.today).sort()[0];
-    return `<div class="reader">${head(c.n ? 'Cards done' : 'No cards due')}<p>${c.n ? `You recalled ${c.right} of ${c.n} on the first try.` : 'You are up to date.'} ${next ? `The next cards are due ${next === D.add(m.today, 1) ? 'tomorrow' : D.fmt(next)}.` : ''}</p><p>You have met ${seen} of ${ACT.CARDS.length} cards.</p><p class="row"><a class="btn" href="#today">Back to today</a>${st.fresh.length ? '<button class="btn alt" data-act="cards-more">Learn 6 more</button>' : ''}</p></div>`;
+    return `<div class="reader">${head(c.n ? 'Cards done' : 'No cards due')}<p>${c.n ? `You recalled ${c.right} of ${c.n} on the first try.` : 'You are up to date.'} ${next ? `The next cards are due ${next === D.add(m.today, 1) ? 'tomorrow' : D.fmt(next)}.` : ''}</p><p>You have met ${seen} of ${ACT.CARDS.length} cards. Desmos cards unlock as you finish Desmos lessons.</p><p class="row"><a class="btn" href="#today">Back to today</a>${st.fresh.length ? '<button class="btn alt" data-act="cards-more">Learn 6 more</button>' : ''}</p></div>`;
   }
   const k = ACT.skill(card.skill);
   return `<div class="reader cardview">${head('Review cards', 'Say the answer before you turn the card. Cards you know come back later; cards you miss come back today.')}<p class="fine">${plural(c.q.length, 'card')} left</p>
@@ -344,7 +347,7 @@ function vScores() {
   <section><h2>Official practice tests</h2><p>These are free from ACT. Save them for the dates in your plan, because each one works only once.</p><ul class="tests">${ACT.OFFICIAL.map(t => `<li><div><b>${t.name}</b><p class="fine">${t.n === 1 ? 'Used one section at a time for timed practice. ' : ''}${t.where}</p></div><span class="row"><a class="btn alt small" href="${t.u}" target="_blank" rel="noopener">Open PDF</a><a class="btn alt small" href="#timer-${t.n}-all">Test timer</a></span></li>`).join('')}</ul></section>
   <section><h2>Enter a result</h2>${scoreForm(sci)}</section>
   <section><h2>Results so far</h2>${m.off.length ? `<div class="scroll"><table class="data"><thead><tr><th>Date</th><th>Test</th>${secs.map(s => `<th>${NAME[s]}</th>`).join('')}<th>Composite</th><th></th></tr></thead><tbody>${m.off.map(o => `<tr><th>${D.fmt(o.date, { month: 'short', day: 'numeric', year: 'numeric' })}</th><td>${o.test === 'real' ? 'Real ACT' : 'Practice ' + o.test}${o.full ? ', full' : ''}</td>${secs.map(s => `<td>${o.scores[s] ?? ''}</td>`).join('')}<td><b>${SC.officialComposite(o.scores) ?? ''}</b></td><td><button class="link" data-act="score-del" data-id="${o.id}">Remove</button></td></tr>`).join('')}</tbody></table></div>` : '<p>No official results yet.</p>'}</section>
-  <section><h2>How the estimate works</h2><p>The diagnostic gives each reporting category a chance of a right answer. "I have not learned this" counts as the 1 in 4 chance you would get by guessing, and a right guess counts as half. The app weights categories by ACT's published mix, turns that into an expected number of scored questions right, and converts it with ACT's published tables for Practice Tests 1 to 4. Test 1 uses one table and Tests 2 to 4 share another. The low end of the range uses the harsher table and the high end uses the kinder one.</p><p>The range is meant to hold your score about 8 times in 10 if this simple model were exactly right. It has not been checked against real test-takers, so treat it as a rough guide. Once you enter official results, they carry far more weight than the diagnostic. If a result differs from the estimate by more than 2 points, the app says so and cuts the weight of older evidence to one quarter. Questions tagged "harder than the real ACT" never count toward an estimate.</p>
+  <section><h2>How the estimate works</h2><p>The diagnostic gives each reporting category a chance of a right answer. "I have not learned this" counts as the 1 in 4 chance you would get by guessing, and a right guess counts as half. The app weights categories by ACT's published mix, turns that into an expected number of scored questions right, and converts it with ACT's published tables for Practice Tests 1 to 4. Test 1 uses one table and Tests 2 to 4 share another. The low end of the range uses the harsher table and the high end uses the kinder one.</p><p>The range is meant to hold your score about 8 times in 10 if this simple model were exactly right. It has not been checked against real test-takers, so treat it as a rough guide. After five or more quiz or mixed answers on a Math skill, those answers count three times as much as its diagnostic question, up to a ceiling of 90%, because practice questions repeat the same types. Once you enter official results, they carry far more weight than the diagnostic. If a result differs from the estimate by more than 2 points, the app says so and cuts the weight of older evidence to one quarter. Questions tagged "harder than the real ACT" never count toward an estimate.</p>
     <details><summary>Sources</summary><ul>${ACT.SOURCES.map(s => `<li><a href="${s.u}" target="_blank" rel="noopener">${s.t}</a></li>`).join('')}</ul><p class="fine">Checked December 22, 2026.</p></details></section>`;
 }
 function scoreForm(sci) {
@@ -403,24 +406,26 @@ function vBackup() {
   <section><h2>Import</h2><p>Importing adds to what is here. If both copies have the same item, the newer one is kept. Nothing is erased.</p><label class="filebtn">Backup file <input type="file" id="import-file" accept=".json,application/json"></label><label for="import-text">Or paste backup text</label><textarea id="import-text" rows="3"></textarea><p class="row"><button class="btn alt" data-act="import-text">Import text</button></p><p class="err" id="import-msg" role="status"></p></section></div>
   ${p ? `<section><h2>Keyboard shortcuts</h2>${shortcuts()}</section><section><h2>Study setup</h2><p><a href="#setup">Change your test date, hours, days, or Science choice</a></p></section>` : '<p><a href="#setup">Back to setup</a></p>'}`;
 }
-const shortcuts = () => `<table class="data"><tbody>${[['T, P, S, C, R', 'Today, Plan, Skills, Cards, Scores'], ['A to D, or F, G, H, J', 'Choose an answer in the diagnostic (1 to 4 always work)'], ['N', 'I have not learned this'], ['U', 'Unsure: I am guessing'], ['Enter, or right arrow', 'Next question'], ['Left arrow', 'Previous question'], ['Space, then 1 or 2', 'Turn a card, then missed or knew it']].map(([k, t]) => `<tr><th>${k}</th><td>${t}</td></tr>`).join('')}</tbody></table>`;
+const shortcuts = () => `<table class="data"><tbody>${[['T, P, S, D, M, C, R', 'Today, Plan, Skills, Desmos, Mixed practice, Cards, Scores'], ['A to D, or F, G, H, J', 'Choose an answer (1 to 4 always work)'], ['N', 'I have not learned this'], ['U', 'Unsure: I am guessing'], ['Enter, or right arrow', 'Next question'], ['Left arrow', 'Previous question'], ['Space, then 1 or 2', 'Turn a card, then missed or knew it']].map(([k, t]) => `<tr><th>${k}</th><td>${t}</td></tr>`).join('')}</tbody></table>`;
 const saveText = st => st.cloud === 'ok' ? ['Saved to your Claude account', 'ok'] : st.cloud === 'connecting' ? ['Connecting', ''] : !st.local ? ['Not being saved', 'bad'] : ['Saved in this browser only', 'warn'];
 function syncSave() { const el = $('#save'), [t, c] = saveText(S.status()); el.textContent = t; el.className = 'save ' + c; }
 
 /* ---------- Router ---------- */
-const NAV = [['today', 'Today'], ['plan', 'Plan'], ['skills', 'Skills'], ['cards', 'Cards'], ['scores', 'Scores']];
+const NAV = [['today', 'Today'], ['plan', 'Plan'], ['skills', 'Skills'], ['desmos', 'Desmos'], ['practice', 'Practice'], ['scores', 'Scores']];
 function render(focus) {
   let h = decodeURIComponent(location.hash.slice(1)) || 'today'; if (!profile() && h !== 'backup') h = 'setup';
   clearInterval(timerTick); route = h;
   const [v, a, b] = [h.split('-')[0], h.slice(h.indexOf('-') + 1), h.split('-')[2]], arg = h.includes('-') ? a : null;
   if (v !== 'run' && runState) { runState.live = false; runState = null; }
   if (v !== 'cards') cardRun = null;
-  const views = { setup: vSetup, today: vToday, plan: vPlan, skills: vSkills, skill: () => vSkill(arg), intro: vIntro, diagnostic: vDiag, run: () => vRun(arg), result: () => vResult(arg), review: () => vReview(arg), cards: vCards, scores: vScores, timer: () => vTimer(h.split('-')[1], b), backup: vBackup };
-  main.innerHTML = (views[v] || vToday)(); main.className = 'v-' + v;
-  const tab = { skill: 'skills', result: 'today', run: 'today', diagnostic: 'today', review: 'today', intro: 'today', timer: 'scores' }[v] || v;
+  C.leaving(v);
+  const views = { setup: vSetup, today: vToday, plan: vPlan, skills: vSkills, skill: () => vSkill(arg), intro: vIntro, diagnostic: vDiag, run: () => vRun(arg), result: () => vResult(arg), review: () => vReview(arg), cards: vCards, scores: vScores, timer: () => vTimer(h.split('-')[1], b), backup: vBackup, ...C.views };
+  main.innerHTML = (views[v] || vToday)(arg); main.className = 'v-' + v;
+  const tab = { skill: 'skills', result: 'today', run: 'today', diagnostic: 'today', review: 'today', intro: 'today', timer: 'scores', learn: 'skills', quiz: 'skills', dz: 'desmos', drill: 'desmos', grapher: 'desmos', mixed: 'practice', one: 'practice', errors: 'practice', cards: 'practice' }[v] || v;
   $('#nav').innerHTML = profile() ? NAV.map(([k, t]) => `<a href="#${k}" ${k === tab ? 'aria-current="page"' : ''}>${t}</a>`).join('') : '';
   $('#more').hidden = !profile();
   if (v === 'skill') mountSkill(arg); if (v === 'review') mountReview(); if (v === 'scores') syncScoreForm();
+  C.mounted(v, arg);
   if (v === 'timer' && $('#clock')) { tick(); timerTick = setInterval(tick, 500); }
   const mk = $('#cur-mark'), ps = $('.passage'); if (mk && ps && ps.scrollHeight > ps.clientHeight) ps.scrollTop = Math.max(0, mk.offsetTop - ps.clientHeight / 3);
   if (focus) { scrollTo(0, 0); const t = $('h1', main); if (t) t.focus({ preventScroll: true }); }
@@ -466,9 +471,10 @@ const actions = {
 function showExport(msg) { $('#export-box').innerHTML = `<p>${msg}</p><textarea rows="6" readonly aria-label="Backup text"></textarea>`; const t = $('#export-box textarea'); t.value = S.exportJSON(); t.focus(); t.select(); }
 function doImport(text) { const el = $('#import-msg'); try { const had = !!profile(), n = S.importJSON(text); if (!had && profile()) { go('today'); return toast('Backup imported.'); } el.className = ''; el.textContent = n ? `Imported ${plural(n, 'item')}.` : 'Everything in that backup is already here.'; } catch (e) { el.className = 'err'; el.textContent = e.message; } }
 
-document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled || b.type === 'checkbox') return; const f = actions[b.dataset.act]; if (f) { e.preventDefault(); f(b); } });
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled || b.type === 'checkbox') return; const f = actions[b.dataset.act] || C.actions[b.dataset.act]; if (f) { e.preventDefault(); f(b); } });
 document.addEventListener('change', e => {
   const t = e.target;
+  C.change(t);
   if (t.id === 'guess') return actions.guess(t);
   if (t.name === 'date') $('#other-wrap').hidden = t.value !== 'other';
   if (t.id === 'sc-test') syncScoreForm();
@@ -485,6 +491,7 @@ document.addEventListener('submit', e => {
     const old = profile(); S.set('profile', 'main', { ...(old || {}), testDate: date, hours: +$('#hours').value, days, format: f.querySelector('[name=format]:checked').value, science: f.querySelector('[name=science]:checked').value, goal: +$('#goal').value, start: old ? old.start : D.today() });
     go(old ? 'plan' : 'today'); toast(old ? 'Plan rebuilt.' : 'Your plan is ready.');
   }
+  C.submit(f);
   if (f.id === 'scoreform') saveScore(f);
   if (f.id === 'errform') {
     const c = f.querySelector('[name=cause]:checked'), note = $('#errnote').value.trim(), err = $('.err', f);
@@ -508,11 +515,12 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (v === 'run') return;
+  if (C.key(k, v, e)) return e.preventDefault();
   if (v === 'cards' && cardRun && cardRun.q.length) {
     if (k === ' ') { e.preventDefault(); if (!cardRun.flip) return actions.flip(); return; }
     if (cardRun.flip && (k === '1' || k === '2')) return actions.card({ dataset: { v: k === '2' ? 1 : 0 } });
   }
-  const m = { t: 'today', p: 'plan', s: 'skills', c: 'cards', r: 'scores' }[k]; if (m && profile()) go(m);
+  const m = { t: 'today', p: 'plan', s: 'skills', d: 'desmos', m: 'practice', c: 'cards', r: 'scores' }[k]; if (m && profile()) go(m);
 });
 document.addEventListener('visibilitychange', () => { if (runState && runState.live) { if (document.hidden) saveRun(); else runState.t0 = Date.now(); } });
 window.addEventListener('hashchange', () => { if (runState && runState.live && !location.hash.startsWith('#run-' + runState.sec)) saveRun(); render(true); });
@@ -522,10 +530,11 @@ S.on(why => {
   if (why === 'status' || why === 'local') return syncSave();
   if (why === 'ready') { if (!profile() && !$('#setup')) render(); return syncSave(); }
   const v = route.split('-')[0], typing = /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '');
-  if ((v === 'run' && runState && Object.keys(runState.r.ans).length) || typing || ['cards', 'skill', 'review'].includes(v)) return syncSave();
+  if ((v === 'run' && runState && Object.keys(runState.r.ans).length) || typing || ['cards', 'skill', 'review', 'learn', 'quiz', 'mixed', 'one', 'errors', 'dz', 'drill', 'grapher'].includes(v)) return syncSave();
   if (v === 'run') runState = null;
   render();
 });
+C = ACT.course({ S, U, D, PL, SC, $, main, head, bub, NAME, STATUS, CAUSES, finish, logTime, go, render, toast, model, cardQueue, vSkill });
 S.init(); render();
 let dayNow = D.today(); setInterval(() => { if (D.today() !== dayNow) { dayNow = D.today(); if (['today', 'plan'].includes(route)) render(); } }, 60000);
 ACT.app = { model, render };

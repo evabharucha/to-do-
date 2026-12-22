@@ -20,7 +20,9 @@ for line in sys.stdin:
             j = i + N
             while j < len(w) and tuple(w[j - N + 1:j + 1]) in official: j += 1
             run = " ".join(w[i:j])
-            if not any(run in s or s in run for s in STOCK if s): hits += 1; print(ident, "|", run)
+            # stock wording may explain a run only if at most 3 other words are left over
+            left = min([len(run.replace(s, " ").split()) for s in STOCK if s and s in run] or [99])
+            if left > 3 and not any(run in s for s in STOCK if s): hits += 1; print(ident, "|", run)
             i = j
         else: i += 1
 print(f"{hits} shared runs of {N}+ words outside standard question wording")

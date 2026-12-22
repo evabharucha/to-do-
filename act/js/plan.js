@@ -3,8 +3,10 @@
 window.ACT = window.ACT || {};
 {
 const D = ACT.D, N = { E: 'English', M: 'Math', R: 'Reading', S: 'Science' };
-const LEN = { intro: 10, diag: { M: 45, E: 15, R: 30, S: 10 }, review: 25, learn: 25, again: 10, cards: 5, testReview: 60, final: 20 };
+const LEN = { intro: 10, diag: { M: 45, E: 15, R: 30, S: 10 }, review: 25, learn: 25, again: 10, cards: 5, dz: 10, mix: 15, testReview: 60, final: 20 };
 const PRACTICE = 90;   /* planning assumption: extra practice each unfinished skill needs beyond its lesson and follow-up */
+const HAS = sec => sec === 'M';   /* sections whose lessons and quizzes are built */
+const SOLID = ['right', 'mastered'];
 const secMin = s => ACT.FACTS.sections[s].minutes;
 
 function task(id) {
@@ -14,9 +16,11 @@ function task(id) {
     case 'diag': return { id, k, sec: a, min: LEN.diag[a], title: `${N[a]} diagnostic`, why: 'Shows the app where to start. You can pause at any time.', go: 'run-' + a };
     case 'review': return { id, k, min: LEN.review, title: 'Review your diagnostic misses', why: 'Learn why each answer was wrong and what to do next time.', go: 'review' };
     case 'cards': return { id, k, min: LEN.cards, title: 'Review cards', why: 'Short daily recall keeps formulas and rules in memory.', go: 'cards' };
-    case 'learn': return s && { id, k, sec: s.sec, skill: a, min: LEN.learn, title: s.name, why: s.why, go: 'skill-' + a, tag: 'Learn' };
-    case 'again': return s && { id, k, sec: s.sec, skill: a, min: LEN.again, title: s.name, why: 'A second look on a different day helps it stick.', go: 'skill-' + a, tag: 'Return' };
-    case 'final': return s && { id, k, sec: s.sec, skill: a, min: LEN.final, title: s.name, why: 'One of your highest-value skills, one last time before the test.', go: 'skill-' + a, tag: 'Final review' };
+    case 'learn': return s && { id, k, sec: s.sec, skill: a, min: LEN.learn, title: s.name, why: s.why, go: (HAS(s.sec) ? 'learn-' : 'skill-') + a, tag: 'Learn' };
+    case 'again': return s && { id, k, sec: s.sec, skill: a, min: LEN.again, title: s.name, why: HAS(s.sec) ? 'A short quiz on a different day. Two passes on two days master the skill.' : 'A second look on a different day helps it stick.', go: (HAS(s.sec) ? 'quiz-' : 'skill-') + a, tag: 'Return' };
+    case 'final': return s && { id, k, sec: s.sec, skill: a, min: LEN.final, title: s.name, why: 'One of your highest-value skills, one last time before the test.', go: (HAS(s.sec) ? 'quiz-' : 'skill-') + a, tag: 'Final review' };
+    case 'dz': { const d = (ACT.DESMOS || []).find(x => x.id === a); return d ? { id, k, min: LEN.dz, title: d.t, why: d.use, go: 'dz-' + a, tag: 'Desmos' } : null; }
+    case 'mix': return { id, k, min: LEN.mix, title: 'Mixed Math practice', why: 'Questions from different skills, with the ones you missed coming back.', go: 'practice' };
     case 'timed': return { id, k, sec: b, min: secMin(b) + 5, title: `Timed ${N[b]} section, Practice Test ${a}`, why: 'One official section on the clock, to build pacing.', go: `timer-${a}-${b}` };
     case 'test': return { id, k, min: 140, title: `Full official test, Practice Test ${a}`, why: 'The best evidence of your real score. Take it in one sitting.', go: `timer-${a}-all` };
     case 'testrev': return { id, k, min: LEN.testReview, title: `Review Practice Test ${a}`, why: 'Enter your scores, then work out why you missed each question.', go: 'scores' };
@@ -26,12 +30,12 @@ function task(id) {
 
 /* Skills in learning order: prerequisites first, then highest value, mixing sections. */
 function order(values, results, level) {
-  const solid = id => results[id] === 'right';
+  const solid = id => SOLID.includes(results[id]);
   const pool = values.filter(v => (level === 1) === (ACT.skill(v.id).level === 1) && !solid(v.id));
   return pool;
 }
 function sequence(values, results, studied) {
-  const ready = new Set(ACT.SKILLS.filter(s => results[s.id] === 'right' || studied.has(s.id)).map(s => s.id));
+  const ready = new Set(ACT.SKILLS.filter(s => SOLID.includes(results[s.id]) || studied.has(s.id)).map(s => s.id));
   const known = new Set(values.map(v => v.id)), out = [];
   for (const lvl of [1, 2]) {
     let pool = order(values, results, lvl).filter(v => !studied.has(v.id)), last = '';
@@ -62,6 +66,10 @@ function build(o) {
   const seq = sequence(o.values, o.results, studied);
   const pending = [];
   for (const s of studied) if (!has('again:' + s)) { const t = o.doneAt['learn:' + s]; pending.push({ id: 'again:' + s, due: t ? D.add(t, 2) : today }); }
+  /* A studied skill keeps coming back until it is mastered */
+  const mast = o.mastery || {};
+  for (const s of studied) if (has('again:' + s) && mast[s] && mast[s].last && mast[s].state !== 'mastered') { const n = 2 + [...done].filter(x => x.startsWith('again:' + s + ':r')).length; pending.push({ id: `again:${s}:r${n}`, due: D.add(mast[s].last, mast[s].state === 'once' ? 4 : 2) }); }
+  const dzAll = P.format === 'paper' ? [] : (ACT.DESMOS || []).map(d => 'dz:' + d.id).filter(x => !has(x));
 
   /* Work left, in minutes */
   const m = ids => ids.reduce((a, id) => a + task(id).min, 0);
@@ -72,7 +80,7 @@ function build(o) {
   const testRevs = [2, 3, 4].filter(n => has('test:' + n) && !has('testrev:' + n)).map(n => 'testrev:' + n);
   const testLen = 140 + (sci ? 45 : 0);
   const baseMin = m(start) + skillMin;
-  const goalMin = baseMin + m(timedIds) + testAll.length * (testLen + LEN.testReview) + weak * PRACTICE;
+  const goalMin = baseMin + dzAll.length * LEN.dz + m(timedIds) + testAll.length * (testLen + LEN.testReview) + weak * PRACTICE;
 
   /* End date: the booked date, or the first date by which the goal workload fits */
   let end = P.testDate, booked = !!end;
@@ -104,8 +112,8 @@ function build(o) {
   const timedFrom = span >= 9 ? timedIds.map((id, i) => ({ id, due: [at(.33 + i * .04), today].sort()[1] })) : [];
 
   /* Lay out the days */
-  const out = [], q = start.slice(), again = pending.slice(), learn = seq.slice(), timed = timedFrom.slice(), revs = testRevs.slice(), finals = o.values.slice(0, 8).map(v => 'final:' + v.id).filter(x => !has(x));
-  const finalFrom = D.add(end, -Math.min(10, Math.max(3, Math.round(span * .1)))); let debt = 0, haveMin = 0;
+  const out = [], q = start.slice(), again = pending.slice(), learn = seq.slice(), timed = timedFrom.slice(), revs = testRevs.slice(), dz = dzAll.slice(), finals = o.values.slice(0, 8).map(v => 'final:' + v.id).filter(x => !has(x));
+  const finalFrom = D.add(end, -Math.min(10, Math.max(3, Math.round(span * .1)))); let debt = 0, haveMin = 0, sinceMix = 0, sinceDz = 1, math = [...studied].filter(s => HAS(ACT.skill(s).sec)).length;
   const extra = o.values.map(v => v.id);
   for (let d = today, i = 0; d < end; d = D.add(d, 1), i++) {
     if (!isDay(d) && !(d === today && o.frozen && o.frozen.length)) continue;
@@ -113,7 +121,7 @@ function build(o) {
     const tasks = []; const put = id => { const t = task(id); if (t) { tasks.push(t); budget -= t.min; } };
     if (d === today && o.frozen) {
       o.frozen.forEach(id => { put(id); const drop = (a, f) => { const j = a.findIndex(f); if (j >= 0) a.splice(j, 1); };
-        drop(q, x => x === id); drop(again, x => x.id === id); drop(learn, x => 'learn:' + x.id === id); drop(timed, x => x.id === id); drop(revs, x => x === id); drop(finals, x => x === id);
+        drop(q, x => x === id); drop(again, x => x.id === id); drop(learn, x => 'learn:' + x.id === id); drop(timed, x => x.id === id); drop(revs, x => x === id); drop(dz, x => x === id); drop(finals, x => x === id);
         if (id.startsWith('learn:') && !has(id)) again.push({ id: 'again:' + id.slice(6), due: D.add(d, 2) });
         for (const k of Object.keys(fixed)) if (fixed[k][0] === id && k !== d) delete fixed[k]; });
       if (fixed[d]) { /* today's list was already set; move the test to the next study day */
@@ -134,7 +142,11 @@ function build(o) {
       while (timed.length && timed[0].due <= d && room(task(timed[0].id).min)) put(timed.shift().id);
       if (d >= finalFrom) while (finals.length && room(LEN.final)) put(finals.shift());
       for (let j = 0; j < again.length;) { if (again[j].due <= d && budget >= LEN.again) put(again.splice(j, 1)[0].id); else j++; }
-      if (d < finalFrom || !finals.length) while (learn.length && room(LEN.learn)) { const s = learn.shift(); put('learn:' + s.id); tasks[tasks.length - 1].stage = s.stage; again.push({ id: 'again:' + s.id, due: D.add(d, 2) }); }
+      /* Every third study day opens with mixed practice, once two Math skills are studied. A Desmos technique follows every second lesson. */
+      if (math >= 2 && ++sinceMix >= 3 && !has('mix:' + d) && budget >= LEN.mix - 5) { put('mix:' + d); sinceMix = 0; }
+      if (sinceDz >= 2 && dz.length && budget >= LEN.dz - 5) { put(dz.shift()); sinceDz = 0; }
+      if (d < finalFrom || !finals.length) while (learn.length && room(LEN.learn)) { const s = learn.shift(); put('learn:' + s.id); tasks[tasks.length - 1].stage = s.stage; again.push({ id: 'again:' + s.id, due: D.add(d, 2) }); sinceDz++; if (HAS(ACT.skill(s.id).sec)) math++; if (sinceDz >= 2 && dz.length && budget >= LEN.dz - 5) { put(dz.shift()); sinceDz = 0; } }
+      if (!learn.length) while (dz.length && budget >= LEN.dz) put(dz.shift());
       /* Nothing new left: return to the highest-value skills */
       let guard = 0; while (!learn.length && extra.length && budget >= LEN.again && guard++ < 6) { const s = extra.shift(); extra.push(s); if (!tasks.some(t => t.skill === s)) put('again:' + s + ':' + d); }
     }
@@ -146,7 +158,7 @@ function build(o) {
   /* Stage summary with real dates */
   const span2 = f => { const ds = out.filter(f).map(x => x.date); return ds.length ? [ds[0], ds[ds.length - 1]] : null; };
   const learnIn = lvl => x => x.tasks.some(t => t.k === 'learn' && (ACT.skill(t.skill).level === 1) === (lvl === 1));
-  const all = o.values.map(v => v.id), cnt = lvl => { const ids = all.filter(id => (ACT.skill(id).level === 1) === (lvl === 1)); return [ids.filter(id => o.results[id] === 'right' || studied.has(id)).length, ids.length]; };
+  const all = o.values.map(v => v.id), cnt = lvl => { const ids = all.filter(id => (ACT.skill(id).level === 1) === (lvl === 1)); return [ids.filter(id => SOLID.includes(o.results[id]) || studied.has(id)).length, ids.length]; };
   const stages = [
     { name: 'Foundations', what: 'Basic math, grammar, and reading for evidence', when: span2(learnIn(1)), n: cnt(1), unit: 'skills' },
     { name: 'Core skills', what: 'Everything else the test covers', when: span2(learnIn(2)), n: cnt(2), unit: 'skills' },
@@ -155,8 +167,8 @@ function build(o) {
     { name: 'Final review', what: 'Your highest-value skills, one last time', when: span2(x => x.date >= finalFrom), n: null }
   ];
   const ratio = haveMin / Math.max(1, goalMin);
-  return { over: false, end, booked, days: out, stages, dropped: learn.map(s => s.id), skippedTests, firstTest, finalFrom,
+  return { over: false, end, booked, days: out, stages, dropped: learn.map(s => s.id), droppedDz: dz.length, dzLeft: dzAll.length, skippedTests, firstTest, finalFrom,
     haveMin, baseMin, goalMin, perDay, verdict: ratio >= 1 ? 'fits' : ratio >= .75 ? 'tight' : 'short', weak, left };
 }
-ACT.plan = { build, task, LEN, PRACTICE };
+ACT.plan = { build, task, LEN, PRACTICE, SOLID };
 }

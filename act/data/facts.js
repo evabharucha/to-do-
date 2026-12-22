@@ -24,7 +24,7 @@ ACT.FACTS = {
     IKI: { sec: 'R', name: 'Integration of Knowledge and Ideas', range: '19–26%', mid: 22.5 },
     IOD: { sec: 'S', name: 'Interpretation of Data', range: '38–50%', mid: 44 },
     SIN: { sec: 'S', name: 'Scientific Investigation', range: '18–32%', mid: 25 },
-    EMI: { sec: 'S', name: 'Evaluating Arguments and Models', range: '25–35% on act.org, 24–38% in the official guide', mid: 30.5 }
+    EMI: { sec: 'S', name: 'Evaluating Arguments and Models', range: '24–38%', mid: 31 }
   },
   /* National dates from act.org. Past dates are filtered out in the app. */
   testDates: [
@@ -34,9 +34,11 @@ ACT.FACTS = {
     { date: '2027-07-10', register: '2027-06-04', late: '2027-06-22' }
   ]
 };
+/* Order of trust: the official practice tests first, then act.org. */
 ACT.SOURCES = [
+  { t: 'Practice Test 1, inside Preparing for the ACT Test, 2026–2027 (official guide)', u: 'https://www.act.org/content/dam/act/unsecured/documents/Preparing-for-the-ACT.pdf' },
+  { t: 'Practice Test 2 (official)', u: 'https://www.act.org/content/dam/act/unsecured/documents/ACT-Test-Prep-ACT-Practice-Test-2-Form.pdf' },
   { t: 'ACT exam sections and structure', u: 'https://www.act.org/content/act/en/products-and-services/the-act/test-preparation/act-exam-sections-and-structure.html' },
-  { t: 'Preparing for the ACT Test, 2026–2027 (official guide)', u: 'https://www.act.org/content/dam/act/unsecured/documents/Preparing-for-the-ACT.pdf' },
   { t: 'ACT national test dates', u: 'https://www.act.org/content/act/en/products-and-services/the-act/registration/test-dates.html' },
   { t: 'Design Framework for the ACT Enhancements', u: 'https://www.act.org/content/dam/act/unsecured/documents/R2519-Design-Framework-for-the-ACT-Enhancements-2026-02.pdf' },
   { t: 'Desmos: ACT calculator differences', u: 'https://www.desmos.com/assessment-pdfs/ACT_Desmos_Calculator.pdf' }

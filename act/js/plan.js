@@ -3,7 +3,7 @@
 window.ACT = window.ACT || {};
 {
 const D = ACT.D, N = { E: 'English', M: 'Math', R: 'Reading', S: 'Science' };
-const LEN = { intro: 10, diag: { M: 45, E: 15, R: 20, S: 10 }, review: 25, learn: 25, again: 10, cards: 5, testReview: 60, final: 20 };
+const LEN = { intro: 10, diag: { M: 45, E: 15, R: 30, S: 10 }, review: 25, learn: 25, again: 10, cards: 5, testReview: 60, final: 20 };
 const PRACTICE = 90;   /* planning assumption: extra practice each unfinished skill needs beyond its lesson and follow-up */
 const secMin = s => ACT.FACTS.sections[s].minutes;
 

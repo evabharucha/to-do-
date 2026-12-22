@@ -2,7 +2,7 @@
 window.ACT = window.ACT || {};
 {
 const { D, store: S, ui: U, score: SC, plan: PL } = ACT;
-const { esc, rich, mins, plural, L } = U;
+const { esc, rich, mins, plural, L, letter } = U;
 const SECS = ACT.FACTS.sections, NAME = { E: 'English', M: 'Math', R: 'Reading', S: 'Science' };
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const $ = (q, el = document) => el.querySelector(q);
@@ -18,6 +18,7 @@ const logs = () => S.buckets().filter(b => b.startsWith('log-')).flatMap(b => S.
 const wantsSci = p => p && p.science !== 'no';
 const misses = () => { const d = diag(), out = []; for (const s of ['M', 'E', 'R', 'S']) if (d[s] && d[s].done) for (const q of ACT.DIAG[s].questions) { const r = SC.result(q, d[s].ans[q.id]); out.push({ q, sec: s, r, a: d[s].ans[q.id] || {} }); } return out; };
 const needsWork = () => misses().filter(m => m.r !== 'right');
+const qnum = (sec, id) => ACT.DIAG[sec].questions.findIndex(q => q.id === id) + 1;
 const reviewed = id => !!S.get('errors', id);
 
 function model() {
@@ -226,11 +227,11 @@ function vRun(sec) {
   return `<div class="run ${st ? 'split' : ''}"><div class="runbar"><a href="#diagnostic" class="link">Save and pause</a><b>${NAME[sec]} diagnostic</b><span class="fine">${r.at + 1} of ${qs.length}</span></div>
     <div class="dots" role="group" aria-label="Questions">${qs.map((x, i) => `<button type="button" data-act="run-at" data-v="${i}" class="dot ${ansd(x) ? 'on' : ''} ${i === r.at ? 'cur' : ''}" aria-label="Question ${i + 1}${ansd(x) ? ', answered' : ''}" ${i === r.at ? 'aria-current="true"' : ''}></button>`).join('')}</div>
     ${st ? `<article class="passage" tabindex="0" aria-label="Passage">${U.passage(st, q.n)}</article>` : ''}
-    <section class="q"><h1 tabindex="-1" class="qh">Question ${r.at + 1}</h1>${q.fig ? `<div class="fig scroll">${q.fig}</div>` : ''}<p class="qt">${rich(q.q)}</p>
-      <div class="choices">${q.c.map((c, j) => `<button type="button" class="choice ${a.c === j ? 'sel' : ''}" data-act="pick" data-v="${j}" aria-pressed="${a.c === j}"><span class="b ${a.c === j ? 'solid' : ''}">${L[j]}</span><span>${rich(c)}</span></button>`).join('')}</div>
+    <section class="q"><h1 tabindex="-1" class="qh">Question ${r.at + 1}</h1>${q.x ? '<p class="fine"><b>Harder than the real ACT.</b> It does not count toward your estimate.</p>' : ''}${q.fig ? `<div class="fig scroll">${q.fig}</div>` : ''}<p class="qt">${rich(q.q)}</p>
+      <div class="choices">${q.c.map((c, j) => `<button type="button" class="choice ${a.c === j ? 'sel' : ''}" data-act="pick" data-v="${j}" aria-pressed="${a.c === j}"><span class="b ${a.c === j ? 'solid' : ''}">${letter(r.at + 1, j)}</span><span>${rich(c)}</span></button>`).join('')}</div>
       <div class="row extra"><label class="tick"><input type="checkbox" id="guess" data-act="guess" ${a.g ? 'checked' : ''} ${a.n ? 'disabled' : ''}> I am guessing</label><button type="button" class="btn alt ${a.n ? 'sel' : ''}" data-act="nolearn" aria-pressed="${!!a.n}">I have not learned this</button></div>
       <p class="row nav"><button class="btn alt" data-act="run-at" data-v="${r.at - 1}" ${r.at ? '' : 'disabled'}>Back</button><button class="btn" data-act="run-at" data-v="${r.at + 1}">${r.at === qs.length - 1 ? 'Review and finish' : 'Next'}</button></p>
-      <p class="fine keys">Keys: A to D to answer, N for not learned, G for guessing, Enter for next.</p></section></div>`;
+      <p class="fine keys">Keys: ${r.at % 2 ? 'F, G, H, or J' : 'A to D'} to answer, N for not learned, U for unsure, Enter for next.</p></section></div>`;
 }
 function vResult(sec) {
   const m = model(), r = m.dg[sec]; if (!r || !r.done) return vDiag();
@@ -249,16 +250,16 @@ function vReview(id) {
   const all = misses(); if (!all.length) return head('Review', 'Finish a diagnostic section first. Then every question and explanation will be here.') + '<p><a class="btn" href="#diagnostic">Go to the diagnostic</a></p>';
   const work = needsWork(), list = id && !work.some(x => x.q.id === id) ? all : work;
   if (!work.length && !id) return head('Nothing to review', 'You got every diagnostic question right without guessing.') + '<p><a class="btn" href="#today">Back to today</a></p>';
-  const i = Math.max(0, id ? list.findIndex(x => x.q.id === id) : list.findIndex(x => !reviewed(x.q.id))), x = list[i], q = x.q, st = q.st && ACT.DIAG[x.sec].stimuli[q.st], k = ACT.skill(q.skill), er = S.get('errors', q.id), left = work.filter(w => !reviewed(w.q.id)).length;
+  const i = Math.max(0, id ? list.findIndex(x => x.q.id === id) : list.findIndex(x => !reviewed(x.q.id))), x = list[i], q = x.q, no = qnum(x.sec, q.id), st = q.st && ACT.DIAG[x.sec].stimuli[q.st], k = ACT.skill(q.skill), er = S.get('errors', q.id), left = work.filter(w => !reviewed(w.q.id)).length;
   const hold = x.r !== 'right' && !er && !(tries[q.id] || {}).show, tr = tries[q.id] || {};
   const fast = { hand: 'By hand is faster here.', desmos: 'Desmos is faster here.', mental: 'Mental math is fastest here.' }[q.fast];
   return `<div class="run ${st ? 'split' : ''}"><div class="runbar"><a href="#today" class="link">Close</a><b>Diagnostic review</b><span class="fine">${work.length ? `${work.length - left} of ${work.length} reviewed` : ''}</span></div>
     <div class="dots" role="group" aria-label="Questions to review">${list.map((w, j) => `<a href="#review-${w.q.id}" class="dot ${reviewed(w.q.id) ? 'on' : ''} ${j === i ? 'cur' : ''}" aria-label="Question ${j + 1}${reviewed(w.q.id) ? ', reviewed' : ''}"></a>`).join('')}</div>
     ${st ? `<article class="passage" tabindex="0" aria-label="Passage">${U.passage(st, q.n)}</article>` : ''}
-    <section class="q"><p class="crumb"><a href="#skill-${k.id}">${esc(k.name)}</a>, ${NAME[x.sec]}, ${['easy', 'medium', 'hard'][q.d - 1]}</p><h1 tabindex="-1" class="qh">${bub(x.r)} ${{ right: 'You got this one', guess: 'Right, but you were guessing', wrong: 'You missed this one', blank: 'You left this blank', new: 'You have not learned this yet' }[x.r]}</h1>
+    <section class="q"><p class="crumb"><a href="#skill-${k.id}">${esc(k.name)}</a>, ${NAME[x.sec]}, ${['easy', 'medium', 'hard'][q.d - 1]}${q.x ? ', harder than the real ACT' : ''}</p><h1 tabindex="-1" class="qh">${bub(x.r)} ${{ right: 'You got this one', guess: 'Right, but you were guessing', wrong: 'You missed this one', blank: 'You left this blank', new: 'You have not learned this yet' }[x.r]}</h1>
       ${q.fig ? `<div class="fig scroll">${q.fig}</div>` : ''}<p class="qt">${rich(q.q)}</p>
-      ${hold ? `<p><b>Try it again before you see the answer.</b></p><div class="choices">${q.c.map((c, j) => `<button type="button" class="choice" data-act="retry" data-id="${q.id}" data-v="${j}"><span class="b">${L[j]}</span><span>${rich(c)}</span></button>`).join('')}</div>${tr.hint ? `<p class="rule hint" role="status"><b>Hint:</b> ${rich(q.hint)}</p>` : ''}<p class="row nav">${tr.hint ? '<span></span>' : `<button class="btn alt" data-act="hint" data-id="${q.id}">Give me a hint</button>`}<button class="btn alt" data-act="reveal" data-id="${q.id}">Show the answer</button></p></section></div>` : `${tr.c != null ? `<p role="status"><b>${tr.c === q.a ? 'Right this time.' : `Not yet. You chose ${L[tr.c]}.`}</b> ${tr.c === q.a ? 'Check that your reasoning matches the explanation.' : 'Read why below.'}</p>` : ''}
-      <div class="why">${q.c.map((c, j) => `<div class="${j === q.a ? 'good' : x.a.c === j ? 'bad' : ''}"><span class="b ${j === q.a ? 'solid' : ''}">${L[j]}</span><div><div>${rich(c)} ${j === q.a ? '<b>Correct answer</b>' : x.a.c === j ? '<b>Your answer</b>' : ''}</div>${j === q.a ? '' : `<p>${rich(q.no[j])}</p>`}</div></div>`).join('')}</div>
+      ${hold ? `<p><b>Try it again before you see the answer.</b></p><div class="choices">${q.c.map((c, j) => `<button type="button" class="choice" data-act="retry" data-id="${q.id}" data-v="${j}"><span class="b">${letter(no, j)}</span><span>${rich(c)}</span></button>`).join('')}</div>${tr.hint ? `<p class="rule hint" role="status"><b>Hint:</b> ${rich(q.hint)}</p>` : ''}<p class="row nav">${tr.hint ? '<span></span>' : `<button class="btn alt" data-act="hint" data-id="${q.id}">Give me a hint</button>`}<button class="btn alt" data-act="reveal" data-id="${q.id}">Show the answer</button></p></section></div>` : `${tr.c != null ? `<p role="status"><b>${tr.c === q.a ? 'Right this time.' : `Not yet. You chose ${letter(no, tr.c)}.`}</b> ${tr.c === q.a ? 'Check that your reasoning matches the explanation.' : 'Read why below.'}</p>` : ''}
+      <div class="why">${q.c.map((c, j) => `<div class="${j === q.a ? 'good' : x.a.c === j ? 'bad' : ''}"><span class="b ${j === q.a ? 'solid' : ''}">${letter(no, j)}</span><div><div>${rich(c)} ${j === q.a ? '<b>Correct answer</b>' : x.a.c === j ? '<b>Your answer</b>' : ''}</div>${j === q.a ? '' : `<p>${rich(q.no[j])}</p>`}</div></div>`).join('')}</div>
       <h2>${x.sec === 'M' ? 'Solve it by hand' : 'Why the answer is right'}</h2><p>${rich(q.hand)}</p>
       ${x.sec === 'M' ? `<h2>With Desmos</h2><p>${q.dz ? rich(q.dz) : 'Desmos does not save time on this one.'}</p><p><b>${fast}</b></p>` : ''}
       <p class="fine">Common trap: ${esc(q.trap.toLowerCase())}. You spent ${Math.round((x.a.ms || 0) / 1000)} seconds; the target is ${q.t}.</p>
@@ -269,8 +270,8 @@ function vReview(id) {
 function mountReview() {
   const box = $('#tutor-box'), f = location.hash.match(/^#review-(\w+)/); if (!box) return;
   const id = f ? f[1] : ($('#errform') || { dataset: {} }).dataset.id, x = misses().find(m => m.q.id === id); if (!x) return;
-  const q = x.q, st = q.st && ACT.DIAG[x.sec].stimuli[q.st];
-  const ctx = () => `Section: ACT ${NAME[x.sec]}. Skill: ${ACT.skill(q.skill).name}.\n${st ? `Passage or data:\n${U.plain(st.paras.join('\n').replace(/\{(\d+)\|([^}]*)\}/g, '[$1: $2]').replace(/\{(\d+)\}/g, '[location $1]') + (st.fig || ''))}\n\n` : ''}${q.fig ? U.plain(q.fig) + '\n' : ''}${q.n ? `This question is about marked portion ${q.n}.\n` : ''}Question: ${U.plain(q.q)}\n${q.c.map((c, i) => `${L[i]}. ${U.plain(c)}`).join('\n')}\nCorrect answer: ${L[q.a]}\nMy answer: ${x.a.n ? 'I said I had not learned this' : x.a.c != null ? L[x.a.c] + (x.a.g ? ' (a guess)' : '') : 'blank'}\nExplanation I was shown: ${U.plain(q.hand)}`;
+  const q = x.q, no = qnum(x.sec, q.id), st = q.st && ACT.DIAG[x.sec].stimuli[q.st];
+  const ctx = () => `Section: ACT ${NAME[x.sec]}. Skill: ${ACT.skill(q.skill).name}.\n${st ? `Passage or data:\n${U.plain(st.paras.join('\n').replace(/\{(\d+)\|([^}]*)\}/g, '[$1: $2]').replace(/\{(\d+)\}/g, '[location $1]') + (st.fig || ''))}\n\n` : ''}${q.fig ? U.plain(q.fig) + '\n' : ''}${q.n ? `This question is about marked portion ${q.n}.\n` : ''}Question: ${U.plain(q.q)}\n${q.c.map((c, i) => `${letter(no, i)}. ${U.plain(c)}`).join('\n')}\nCorrect answer: ${letter(no, q.a)}\nMy answer: ${x.a.n ? 'I said I had not learned this' : x.a.c != null ? letter(no, x.a.c) + (x.a.g ? ' (a guess)' : '') : 'blank'}\nExplanation I was shown: ${U.plain(q.hand)}`;
   ACT.tutor.mount(box, { context: ctx, prompts: [{ label: 'Explain it more simply', text: 'Explain this question more simply. Assume I am missing some of the basics.' }, { label: 'Show another way', text: 'Show me a different way to solve or think through this question.' }, { label: 'Give me a similar question', text: 'Give me one new question that tests the same skill at the same difficulty, with four choices. Do not tell me the answer until I reply.' }] });
 }
 
@@ -311,20 +312,39 @@ function answerCard(ok) {
 }
 
 /* ---------- Scores ---------- */
+/* Mistakes allowed: starts at the practice test 1 example of 37 English, 36 Math, 24 Reading */
+let miss = { E: 3, M: 5, R: 3 };
+function missResult() {
+  const row = (t, name) => { const x = SC.fromMisses(t, miss); return `<tr><th>${name}</th><td>${x.E}</td><td>${x.M}</td><td>${x.R}</td><td>${x.sum}</td><td><b>${x.c}</b></td></tr>`; };
+  const a = SC.fromMisses(1, miss).c, b = SC.fromMisses(2, miss).c, g = profile().goal;
+  return `<div class="scroll"><table class="data"><thead><tr><th>Scoring table</th><th>English</th><th>Math</th><th>Reading</th><th>Sum</th><th>Composite</th></tr></thead><tbody>${row(1, 'Practice Test 1')}${row(2, 'Practice Tests 2 to 4')}</tbody></table></div><p>${Math.min(a, b) >= g ? `These misses reach your goal of ${g} on both published tables.` : Math.max(a, b) >= g ? `These misses reach ${g} on one table but not the other. Aim for one or two fewer, so that a harder scoring table does not cost you the goal.` : `These misses do not reach ${g} on either table.`}</p>`;
+}
+function vMisses() {
+  return `<section><h2>Mistakes you can afford</h2><p>Choose how many <b>scored</b> questions you might miss in each section and see what ACT's own tables give.</p><div class="grid4">${['E', 'M', 'R'].map(s => `<label>${NAME[s]} misses, of ${SECS[s].scored}<select id="miss-${s}" data-miss="${s}">${[...Array(16).keys()].map(n => `<option ${n === miss[s] ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`).join('')}</div><div id="miss-out" aria-live="polite">${missResult()}</div><p class="fine">You will not know which questions are unscored, so your total misses on a real test can be a little higher than these numbers.</p></section>`;
+}
+/* How each official result compared with the estimate the app showed just before it */
+function predictionCheck(m, secs) {
+  const rows = m.off.filter(o => o.pred).flatMap(o => secs.filter(s => SC.missedBy(o, s) != null).map(s => ({ o, s, d: Math.round(SC.missedBy(o, s)) , far: Math.abs(SC.missedBy(o, s)) > SC.OFF_BY })));
+  if (!rows.length) return '';
+  const latest = s => { const l = m.off.find(o => o.scores[s] != null); return l && l.pred && l.pred[s] != null && Math.abs(SC.missedBy(l, s)) > SC.OFF_BY; }, bad = secs.filter(latest);
+  return `<section><h2>Did the app predict it?</h2>${bad.length ? `<p><b>The estimate was wrong by more than 2 points in ${bad.map(s => NAME[s]).join(', ').replace(/, ([^,]*)$/, bad.length > 2 ? ', and $1' : ' and $1')}.</b> The app has adjusted: older evidence for ${bad.length > 1 ? 'those sections' : 'that section'} now counts one quarter as much, and your official result leads.</p>` : '<p>The latest estimates were within 2 points of your official results, so nothing was adjusted.</p>'}
+    <div class="scroll"><table class="data"><thead><tr><th>Date</th><th>Section</th><th>Predicted</th><th>Official</th><th>Difference</th></tr></thead><tbody>${rows.map(({ o, s, d, far }) => `<tr><th>${D.fmt(o.date, { month: 'short', day: 'numeric' })}</th><td>${NAME[s]}</td><td>about ${Math.round(o.pred[s])}</td><td>${o.scores[s]}</td><td>${far ? '<b>' : ''}${d > 0 ? '+' : ''}${d}${far ? '</b>' : ''}</td></tr>`).join('')}</tbody></table></div></section>`;
+}
 function vScores() {
   const m = model(), sci = wantsSci(m.p), secs = ['E', 'M', 'R'].concat(sci ? ['S'] : []), full = m.off.filter(o => o.full && o.test !== 'real' && SC.officialComposite(o.scores) != null);
   const ready = new Set(full.filter(o => SC.officialComposite(o.scores) >= 33).map(o => o.test)).size, e = m.est;
-  const gap = secs.filter(s => s !== 'S' && e.s[s]).map(s => { const x = e.s[s], f = SC.rawFor(s, 33), t = ACT.TABLES[2][s], have = t.reduce((b, v, i) => Math.abs(v - x.mid) < Math.abs(t[b] - x.mid) ? i : b, 0); return { s, more: Math.max(0, Math.max(...f) - have), need: f[0] === f[1] ? f[0] : `${Math.min(...f)} or ${Math.max(...f)}` }; });
+  const gap = secs.filter(s => s !== 'S' && e.s[s]).map(s => { const x = e.s[s], f = SC.rawFor(s, 33), t = ACT.TABLES[2][s], have = t.reduce((b, v, i) => Math.abs(v - x.mid) < Math.abs(t[b] - x.mid) ? i : b, 0); return { s, more: Math.max(0, Math.max(...f) - have), need: f[0] === f[1] ? f[0] : `${Math.min(...f)} or ${Math.max(...f)}`, miss: f[0] === f[1] ? SECS[s].scored - f[0] : `${SECS[s].scored - Math.max(...f)} or ${SECS[s].scored - Math.min(...f)}` }; });
   const revs = [2, 3, 4].filter(n => m.done.has('test:' + n) && !m.done.has('testrev:' + n));
   return head('Scores', 'Unofficial estimates. They get better as you add official practice results.') +
   `<div class="cols"><section class="panel"><h2>Where you are now</h2>${bar('Composite', e.c, 'Needs English, Math, and Reading')}${secs.map(s => bar(NAME[s] + (s === 'S' ? ' (separate)' : ''), e.s[s])).join('')}<p class="fine">The mark on each bar is 33.</p></section>
-  <section><h2>What stands between you and a 33</h2>${gap.length ? `<ul class="gaps">${gap.map(g => `<li><b>${NAME[g.s]}</b> ${g.more ? `needs about ${plural(g.more, 'more right answer')} per test.` : 'is around the 33 mark.'} <span class="fine">A 33 takes ${g.need} of ${SECS[g.s].scored} scored questions on ACT's published tables.</span></li>`).join('')}</ul><p>The three scores must add up to at least 98, so a higher score in one section can make up for a lower one in another.</p>` : '<p>Finish the diagnostic and this will show how many more right answers you need in each section.</p>'}
+  <section><h2>What stands between you and a 33</h2>${gap.length ? `<ul class="gaps">${gap.map(g => `<li><b>${NAME[g.s]}</b> ${g.more ? `needs about ${plural(g.more, 'more right answer')} per test.` : 'is around the 33 mark.'} <span class="fine">A 33 takes ${g.need} of ${SECS[g.s].scored} scored questions on ACT's published tables, so you can miss ${g.miss}.</span></li>`).join('')}</ul><p>The three scores must add up to at least 98, so a higher score in one section can make up for a lower one in another.</p>` : '<p>Finish the diagnostic and this will show how many more right answers you need in each section.</p>'}
     <h2>Are you 33-ready?</h2><p>${ready >= 2 ? '<b>Yes. You are 33-ready.</b> You have scored 33 or higher on two official, full-length, timed practice tests.' : `<b>Not yet: ${ready} of 2.</b> The app will say "33-ready" only after you score 33 or higher on two different official, full-length, timed practice tests.`}</p></section></div>
+  ${vMisses()}${predictionCheck(m, secs)}
   ${revs.length ? `<section class="note">${revs.map(n => `<p><b>Review Practice Test ${n}.</b> Go through each miss with the answer key and write down why it happened. <button class="btn small" data-act="rev-done" data-v="${n}">Mark review done</button></p>`).join('')}</section>` : ''}
   <section><h2>Official practice tests</h2><p>These are free from ACT. Save them for the dates in your plan, because each one works only once.</p><ul class="tests">${ACT.OFFICIAL.map(t => `<li><div><b>${t.name}</b><p class="fine">${t.n === 1 ? 'Used one section at a time for timed practice. ' : ''}${t.where}</p></div><span class="row"><a class="btn alt small" href="${t.u}" target="_blank" rel="noopener">Open PDF</a><a class="btn alt small" href="#timer-${t.n}-all">Test timer</a></span></li>`).join('')}</ul></section>
   <section><h2>Enter a result</h2>${scoreForm(sci)}</section>
   <section><h2>Results so far</h2>${m.off.length ? `<div class="scroll"><table class="data"><thead><tr><th>Date</th><th>Test</th>${secs.map(s => `<th>${NAME[s]}</th>`).join('')}<th>Composite</th><th></th></tr></thead><tbody>${m.off.map(o => `<tr><th>${D.fmt(o.date, { month: 'short', day: 'numeric', year: 'numeric' })}</th><td>${o.test === 'real' ? 'Real ACT' : 'Practice ' + o.test}${o.full ? ', full' : ''}</td>${secs.map(s => `<td>${o.scores[s] ?? ''}</td>`).join('')}<td><b>${SC.officialComposite(o.scores) ?? ''}</b></td><td><button class="link" data-act="score-del" data-id="${o.id}">Remove</button></td></tr>`).join('')}</tbody></table></div>` : '<p>No official results yet.</p>'}</section>
-  <section><h2>How the estimate works</h2><p>The diagnostic gives each reporting category a chance of a right answer. "I have not learned this" counts as the 1 in 4 chance you would get by guessing, and a right guess counts as half. The app weights categories by ACT's published mix, turns that into an expected number of scored questions right, and converts it with ACT's published tables for Practice Tests 1 to 4. Those tables vary by form, so the app averages them.</p><p>The range is meant to hold your score about 8 times in 10 if this simple model were exactly right. It has not been checked against real test-takers, so treat it as a rough guide. Once you enter official results, they carry far more weight than the diagnostic.</p>
+  <section><h2>How the estimate works</h2><p>The diagnostic gives each reporting category a chance of a right answer. "I have not learned this" counts as the 1 in 4 chance you would get by guessing, and a right guess counts as half. The app weights categories by ACT's published mix, turns that into an expected number of scored questions right, and converts it with ACT's published tables for Practice Tests 1 to 4. Test 1 uses one table and Tests 2 to 4 share another. The low end of the range uses the harsher table and the high end uses the kinder one.</p><p>The range is meant to hold your score about 8 times in 10 if this simple model were exactly right. It has not been checked against real test-takers, so treat it as a rough guide. Once you enter official results, they carry far more weight than the diagnostic. If a result differs from the estimate by more than 2 points, the app says so and cuts the weight of older evidence to one quarter. Questions tagged "harder than the real ACT" never count toward an estimate.</p>
     <details><summary>Sources</summary><ul>${ACT.SOURCES.map(s => `<li><a href="${s.u}" target="_blank" rel="noopener">${s.t}</a></li>`).join('')}</ul><p class="fine">Checked December 22, 2026.</p></details></section>`;
 }
 function scoreForm(sci) {
@@ -347,9 +367,11 @@ function saveScore(f) {
   if (!Object.keys(scores).length) return err.textContent = 'Enter at least one section.';
   const full = $('#sc-full').checked && SC.officialComposite(scores) != null;
   if ($('#sc-full').checked && !full) return err.textContent = 'A full test needs English, Math, and Reading.';
-  S.set('official', Date.now().toString(36), { test: real ? 'real' : Number(test), date, raw, scores, full });
+  const was = model().est, pred = { ...Object.fromEntries(Object.entries(was.s).filter(([, e]) => e).map(([k, e]) => [k, +e.mid.toFixed(1)])), ...(was.c ? { C: +was.c.mid.toFixed(1) } : {}) };
+  const far = Object.keys(scores).filter(s => pred[s] != null && Math.abs(scores[s] - pred[s]) > SC.OFF_BY);
+  S.set('official', Date.now().toString(36), { pred, test: real ? 'real' : Number(test), date, raw, scores, full });
   if (!real) { if (test === '1') for (const s of Object.keys(scores)) finish('timed:1:' + s, SECS[s].minutes); if (full && test !== '1') finish('test:' + test, 125 + (scores.S != null ? 40 : 0)); }
-  const c = SC.officialComposite(scores); go('scores'); toast(c != null ? `Saved. Composite: ${c}.` : `Saved. ${Object.entries(scores).map(([s, v]) => `${NAME[s]} ${v}`).join(', ')}.`);
+  const c = SC.officialComposite(scores); go('scores'); toast(`${c != null ? `Saved. Composite: ${c}.` : `Saved. ${Object.entries(scores).map(([s, v]) => `${NAME[s]} ${v}`).join(', ')}.`} ${far.length ? 'The app\'s estimate was off by more than 2 points, so it has been adjusted.' : ''}`.trim());
 }
 
 /* ---------- Timer for official tests ---------- */
@@ -381,7 +403,7 @@ function vBackup() {
   <section><h2>Import</h2><p>Importing adds to what is here. If both copies have the same item, the newer one is kept. Nothing is erased.</p><label class="filebtn">Backup file <input type="file" id="import-file" accept=".json,application/json"></label><label for="import-text">Or paste backup text</label><textarea id="import-text" rows="3"></textarea><p class="row"><button class="btn alt" data-act="import-text">Import text</button></p><p class="err" id="import-msg" role="status"></p></section></div>
   ${p ? `<section><h2>Keyboard shortcuts</h2>${shortcuts()}</section><section><h2>Study setup</h2><p><a href="#setup">Change your test date, hours, days, or Science choice</a></p></section>` : '<p><a href="#setup">Back to setup</a></p>'}`;
 }
-const shortcuts = () => `<table class="data"><tbody>${[['T, P, S, C, R', 'Today, Plan, Skills, Cards, Scores'], ['A to D, or 1 to 4', 'Choose an answer in the diagnostic'], ['N', 'I have not learned this'], ['G', 'I am guessing'], ['Enter, or right arrow', 'Next question'], ['Left arrow', 'Previous question'], ['Space, then 1 or 2', 'Turn a card, then missed or knew it']].map(([k, t]) => `<tr><th>${k}</th><td>${t}</td></tr>`).join('')}</tbody></table>`;
+const shortcuts = () => `<table class="data"><tbody>${[['T, P, S, C, R', 'Today, Plan, Skills, Cards, Scores'], ['A to D, or F, G, H, J', 'Choose an answer in the diagnostic (1 to 4 always work)'], ['N', 'I have not learned this'], ['U', 'Unsure: I am guessing'], ['Enter, or right arrow', 'Next question'], ['Left arrow', 'Previous question'], ['Space, then 1 or 2', 'Turn a card, then missed or knew it']].map(([k, t]) => `<tr><th>${k}</th><td>${t}</td></tr>`).join('')}</tbody></table>`;
 const saveText = st => st.cloud === 'ok' ? ['Saved to your Claude account', 'ok'] : st.cloud === 'connecting' ? ['Connecting', ''] : !st.local ? ['Not being saved', 'bad'] : ['Saved in this browser only', 'warn'];
 function syncSave() { const el = $('#save'), [t, c] = saveText(S.status()); el.textContent = t; el.className = 'save ' + c; }
 
@@ -450,6 +472,7 @@ document.addEventListener('change', e => {
   if (t.id === 'guess') return actions.guess(t);
   if (t.name === 'date') $('#other-wrap').hidden = t.value !== 'other';
   if (t.id === 'sc-test') syncScoreForm();
+  if (t.dataset.miss) { miss[t.dataset.miss] = +t.value; $('#miss-out').innerHTML = missResult(); }
   if (t.id === 'import-file' && t.files[0]) t.files[0].text().then(doImport);
 });
 document.addEventListener('input', e => { if (e.target.id === 'hours') $('#hours-out').textContent = plural(+e.target.value, 'hour'); });
@@ -477,9 +500,9 @@ document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.target.type !== 'checkbox') return;
   const k = e.key.toLowerCase(), v = route.split('-')[0];
   if (v === 'run' && runState && runState.r.at < ACT.DIAG[runState.sec].questions.length) {
-    const j = 'abcd'.indexOf(k) >= 0 ? 'abcd'.indexOf(k) : '1234'.indexOf(k);
+    const own = (runState.r.at % 2 ? 'fghj' : 'abcd').indexOf(k), j = own >= 0 ? own : '1234'.indexOf(k);
     if (k.length === 1 && j >= 0) { e.preventDefault(); return pick(j); }
-    if (k === 'n') return actions.nolearn(); if (k === 'g' && !$('#guess').disabled) return actions.guess();
+    if (k === 'n') return actions.nolearn(); if (k === 'u' && !$('#guess').disabled) return actions.guess();
     if (k === 'arrowright' || k === 'enter' && !(e.target.closest && e.target.closest('a, .nav button, .dot, .extra button'))) { e.preventDefault(); return runAt(runState.r.at + 1); }
     if (k === 'arrowleft' && runState.r.at) return runAt(runState.r.at - 1);
     return;

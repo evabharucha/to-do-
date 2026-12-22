@@ -30,10 +30,10 @@ function skillResults(diag) {
 function cats(sec) { return Object.entries(F().categories).filter(([, c]) => c.sec === sec); }
 function share(sec, id) { const cs = cats(sec), tot = cs.reduce((s, [, c]) => s + c.mid, 0); return F().categories[id].mid / tot; }
 
-/* Diagnostic -> expected raw score with an error band */
+/* Diagnostic -> expected raw score with an error band. Questions tagged x (harder than the real ACT) never count. */
 function fromDiagnostic(sec, rec) {
   if (!rec || !rec.done) return null;
-  const qs = ACT.DIAG[sec].questions, scored = F().sections[sec].scored;
+  const qs = ACT.DIAG[sec].questions.filter(q => !q.x), scored = F().sections[sec].scored;
   const credit = {}; let sum = 0;
   for (const q of qs) {
     const c = ACT.skill(q.skill).cat, v = CREDIT[result(q, rec.ans[q.id])];
@@ -54,16 +54,24 @@ const forms = sec => [ACT.TABLES[1][sec], ACT.TABLES[2][sec]]; /* tests 2-4 publ
 const rawToScale = (sec, raw) => { const f = forms(sec); return f.reduce((s, t) => s + interp(t, raw), 0) / f.length; };
 const rawFor = (sec, scale) => { const f = forms(sec); return f.map(t => t.findIndex(v => v >= scale)); };
 
-/* officials: [{date, scores:{E,M,R,S}}] */
+/* Points between an official section score and what the app predicted just before it was entered */
+const missedBy = (o, sec) => o.pred && o.pred[sec] != null && o.scores[sec] != null ? o.scores[sec] - o.pred[sec] : null;
+const OFF_BY = 2, DISCOUNT = .25;   /* a prediction wrong by more than 2 points makes older evidence count one quarter as much */
+
+/* officials: [{date, scores:{E,M,R,S}, pred:{E,M,R,S,C}}]. The two published tables differ, so the low end of the
+   range uses the harsher table and the high end uses the kinder one. */
 function section(sec, rec, officials) {
   const d = fromDiagnostic(sec, rec), parts = [];
   if (d) {
-    const mid = rawToScale(sec, d.raw), lo = rawToScale(sec, d.raw - Z * d.sd), hi = rawToScale(sec, d.raw + Z * d.sd);
+    const at = (raw, pick) => pick(...forms(sec).map(t => interp(t, raw)));
+    const mid = rawToScale(sec, d.raw), lo = at(d.raw - Z * d.sd, Math.min), hi = at(d.raw + Z * d.sd, Math.max);
     parts.push({ mid, sd: Math.max(OFFICIAL_SD, (hi - lo) / (2 * Z)), w: 1 });
   }
   const off = officials.filter(o => o.scores[sec] != null).sort((a, b) => b.date < a.date ? -1 : b.date > a.date ? 1 : 0).slice(0, 3);
   off.forEach((o, i) => parts.push({ mid: o.scores[sec], sd: OFFICIAL_SD, w: [3, 1.5, .75][i] }));
   if (!parts.length) return null;
+  const gap = off.length ? missedBy(off[0], sec) : null, wrong = gap != null && Math.abs(gap) > OFF_BY;
+  if (wrong) for (const x of parts.slice(0, d ? 1 : 0).concat(parts.slice(d ? 2 : 1))) x.w *= DISCOUNT;
   let W = 0, m = 0; for (const x of parts) { const w = x.w / (x.sd * x.sd); W += w; m += w * x.mid; }
   m /= W;
   const sd = off.length ? OFFICIAL_SD : parts[0].sd;
@@ -77,6 +85,8 @@ function composite(s) {
   return { mid, sd, lo: Math.max(1, Math.round(mid - Z * sd)), hi: Math.min(36, Math.round(mid + Z * sd)), conf: rank[Math.min(...l.map(x => rank.indexOf(x.conf)))] };
 }
 /* Exact Composite of real scores, by ACT's rule */
+/* Wrong answers allowed: the scale scores and Composite that a set of misses gives on one published table */
+function fromMisses(test, miss) { const s = {}; for (const k of ['E', 'M', 'R']) s[k] = ACT.TABLES[test][k][F().sections[k].scored - miss[k]]; return { ...s, sum: s.E + s.M + s.R, c: officialComposite(s) }; }
 const officialComposite = s => ['E', 'M', 'R'].every(k => s[k] != null) ? Math.round((s.E + s.M + s.R) / 3) : null;
 
 /* Points available by skill. lost = expected scored questions missed on one test.
@@ -96,6 +106,6 @@ function skillValues(results, est, includeScience) {
   }
   return out.sort((a, b) => b.value - a.value || (a.id < b.id ? -1 : 1));
 }
-ACT.score = { result, skillResults, fromDiagnostic, section, composite, officialComposite, skillValues, rawToScale, rawFor, share, cats,
+ACT.score = { result, skillResults, fromDiagnostic, section, composite, officialComposite, fromMisses, missedBy, OFF_BY, skillValues, rawToScale, rawFor, share, cats,
   all(diag, officials) { const s = {}; for (const k of ['E', 'M', 'R', 'S']) s[k] = section(k, diag[k], officials); return { s, c: composite(s) }; } };
 }

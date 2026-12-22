@@ -44,5 +44,7 @@ function passage(st, n, whole) {
 const mins = m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`;
 const plural = (n, w, p) => `${n} ${n === 1 ? w : p || w + 's'}`;
 const L = ['A', 'B', 'C', 'D'];
-ACT.ui = { esc, rich, md, plain, passage, mins, plural, L };
+/* The printed ACT letters odd questions A to D and even questions F, G, H, J. n is the question number from 1. */
+const letter = (n, i) => (n % 2 ? 'ABCD' : 'FGHJ')[i];
+ACT.ui = { esc, rich, md, plain, passage, mins, plural, L, letter };
 }

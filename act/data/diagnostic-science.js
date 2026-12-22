@@ -19,19 +19,23 @@ stimuli: {
     `<b>Experiment 1.</b> The students placed equal amounts of yeast in flasks of sugar water. Some flasks held a 2% sugar solution and others held a 5% sugar solution. Each flask was kept at one temperature for 10 minutes, and the volume of gas was measured. All flasks had the same pH. Figure 1 shows the results.`,
     `<div class="fig">${chart}<p>Figure 1</p></div>`,
     `<b>Experiment 2.</b> The students repeated the procedure with 5% sugar at 40°C, but changed the pH of the solution. Table 1 shows the results.`,
-    `<table class="data"><caption>Table 1</caption><thead><tr><th>pH</th><td>3</td><td>5</td><td>6</td><td>7</td><td>9</td></tr></thead><tbody><tr><th>Gas volume (mL)</th><td>10</td><td>38</td><td>40</td><td>36</td><td>8</td></tr></tbody></table>`,
-    `<b>Two explanations.</b> The students disagreed about why gas production drops above 40°C. <b>Student 1</b> said that high heat permanently damages the parts of the yeast that break down sugar. <b>Student 2</b> said that high heat only pauses the yeast, which will work normally again once it cools.`
+    `<table class="data"><caption>Table 1</caption><thead><tr><th>pH</th><td>3</td><td>5</td><td>6</td><td>7</td><td>9</td></tr></thead><tbody><tr><th>Gas volume (mL)</th><td>10</td><td>38</td><td>40</td><td>36</td><td>8</td></tr></tbody></table>`
+  ]},
+  s2: { title: 'Why is the lake so salty?', note: 'Original passage about an invented lake, written for practice.', num: false, paras: [
+    `Lake Varda has no outlet: water flows in but does not flow out, and it leaves only by evaporation. The water in the lake is about 5 times as salty as seawater. Two scientists proposed explanations for where most of the salt came from.`,
+    `<b>Scientist 1.</b> Most of the salt came from rivers. As a river flows over rock, it dissolves a small amount of salt and carries it to the lake. When the water evaporates, the salt stays behind. Each year adds only a little salt, so the lake must have grown saltier slowly, over about 100,000 years. Any lake that has no outlet and is fed by rivers like these will become salty if it lasts long enough.`,
+    `<b>Scientist 2.</b> Most of the salt came from below. A thick layer of salt, left by an ancient sea, lies under the lake. Groundwater dissolves salt from this layer and rises into the lake through springs in the lake floor. Rivers carry far too little salt to matter. The lake was once fresh. It became salty within about 1,000 years, after movements in the rock opened the springs. Evaporation then kept the salt in the lake.`
   ]}
 },
 questions: [
 { id:'ds01', st:'s1', skill:'s-read', d:1, t:40, trap:'Wrong line on the graph',
-  q:'According to Figure 1, about how much gas was produced at 30°C with 5% sugar?',
+  q:'According to Figure 1, the volume of gas produced at 30°C with the 5% sugar solution was closest to which of the following?',
   c:['12 mL','18 mL','28 mL','40 mL'], a:2,
   hint:'Find 30 on the bottom axis, then go up to the 5% line.',
   hand:'At 30°C the line labeled 5% sugar is a little below 30 mL, at about 28 mL.',
   no:{0:'This is the 5% value at 20°C.',1:'This is the 2% line at 30°C.',3:'This is the 5% value at 40°C.'} },
 { id:'ds02', st:'s1', skill:'s-trend', d:2, t:50, trap:'Trend reverses',
-  q:'Suppose a flask with 2% sugar had been kept at 45°C. Based on Figure 1, the volume of gas would most likely have been closest to:',
+  q:'Suppose a flask with 2% sugar had been kept at 45°C. Based on Figure 1, the volume of gas would most likely have been closest to which of the following?',
   c:['8 mL','20 mL','30 mL','40 mL'], a:1,
   hint:'45 is halfway between 40 and 50. Which two values is it between?',
   hand:'With 2% sugar the volume was 26 mL at 40°C and 14 mL at 50°C. At 45°C it should fall between them, near 20 mL.',
@@ -60,17 +64,23 @@ questions: [
   hint:'The word "always" needs only one exception to fail.',
   hand:'Both lines drop after 40°C. One clear exception is enough to defeat "always".',
   no:{0:'This is true for part of the range, but "always" must hold for all of it.',2:'This is about sugar, not temperature.',3:'"No" is right, but the volume changed a great deal.'} },
-{ id:'ds07', st:'s1', skill:'s-view', d:2, t:65, trap:'Mixed up the two views',
-  q:'Yeast is heated to 60°C, then cooled to 40°C and given fresh 5% sugar solution. Which result would support Student 1 and weaken Student 2?',
-  c:['The cooled yeast produces almost no gas.','The cooled yeast produces about 40 mL of gas in 10 minutes.','Yeast kept at 40°C the whole time produces about 40 mL of gas in 10 minutes.','Yeast kept at 60°C the whole time produces almost no gas.'], a:0,
-  hint:'"Permanent" damage and "only paused" predict different things after cooling.',
-  hand:'If the damage is permanent, as Student 1 says, the yeast will not recover after cooling. Student 2 predicts recovery, so almost no gas weakens that view.',
-  no:{1:'This is recovery, which supports Student 2.',2:'This yeast was never heated above 40°C, so it cannot settle the question.',3:'Both students already agree that yeast makes little gas while hot.'} },
 { id:'ds08', st:'s1', skill:'s-know', d:1, t:40, trap:'Scale direction',
   q:'Which solution in Experiment 2 was the most acidic?',
   c:['pH 9','pH 7','pH 5','pH 3'], a:3,
   hint:'Lemon juice is acidic. Is its pH high or low?',
   hand:'On the pH scale, 7 is neutral and lower numbers are more acidic. The lowest pH is 3.',
-  no:{0:'pH 9 is above 7, so it is basic, the opposite of acidic.',1:'pH 7 is neutral.',2:'pH 5 is acidic, but pH 3 is lower.'} }
+  no:{0:'pH 9 is above 7, so it is basic, the opposite of acidic.',1:'pH 7 is neutral.',2:'pH 5 is acidic, but pH 3 is lower.'} },
+{ id:'ds07', st:'s2', skill:'s-view', d:2, t:65, trap:'Mixed up the two views',
+  q:'Which of the following findings, if true, would support the explanation of Scientist 1 and weaken the explanation of Scientist 2?',
+  c:['There is no layer of salt and there are no springs beneath the lake.','The saltiest water in the lake is found next to springs in the lake floor.','Water leaves the lake only by evaporation.','The rivers that flow into the lake carry no dissolved salt.'], a:0,
+  hint:'What must be under the lake for Scientist 2 to be right?',
+  hand:'Scientist 2 needs a salt layer and springs below the lake. If neither exists, that explanation fails, and the salt must have come from somewhere else, such as the rivers in the explanation of Scientist 1.',
+  no:{1:'Salty water at the springs is what Scientist 2 would expect, so this supports the wrong scientist.',2:'The introduction already says this, and it fits both explanations, so it cannot separate them.',3:'Scientist 1 needs the rivers to carry salt, so this would weaken Scientist 1.'} },
+{ id:'ds09', st:'s2', skill:'s-view', d:2, t:60, trap:'Right scientist, wrong reason',
+  q:'Layers of mud from the lake floor show that the lake changed from fresh to salty in less than 2,000 years. This finding is most consistent with the explanation of:',
+  c:['Scientist 1, because rivers dissolve salt as they flow over rock.','Scientist 1, because salt stays behind when water evaporates.','Scientist 2, because springs that opened in the lake floor could have added salt quickly.','Scientist 2, because the rivers would have stopped flowing into the lake.'], a:2,
+  hint:'How long does each scientist say the change took?',
+  hand:'Scientist 1 says about 100,000 years. Scientist 2 says about 1,000 years, after springs opened. A change in less than 2,000 years fits Scientist 2, and the springs are the reason.',
+  no:{0:'Scientist 1 does say this about rivers, but expects the change to take about 100,000 years.',1:'This is part of the explanation of Scientist 1, but a fast change does not fit the slow buildup described.',3:'Scientist 2 is right, but never says that the rivers stopped. The view is that they carry too little salt to matter.'} }
 ]};
 }

@@ -6,7 +6,8 @@ ACT.INTRO = [
 <p><b>Section</b> means one timed part of the test. When its time ends, you cannot go back to it.</p>`,
   q:'Which section is optional?', c:['English','Reading','Science'], a:2, w:'English, Math, and Reading are required. Science is your choice, though some colleges ask for it.' },
 { t:'What is on each section', table:true, b:`<p>Here is the current test. Every question has four answer choices.</p>{FACTS}
-<p>"Scored" is smaller than "Questions" because some questions are being tried out for future tests. They are called <b>field-test items</b>. They do not count, but they are not labeled, so treat every question as if it counts.</p>`,
+<p>"Scored" is smaller than "Questions" because some questions are being tried out for future tests. They are called <b>field-test items</b>. They do not count, but they are not labeled, so treat every question as if it counts. In the official practice tests, the unscored questions in English, Reading, and Science come as one whole passage. In Math, four are scattered through the section.</p>
+<p>Printed tests letter the choices A, B, C, D on odd questions and F, G, H, J on even ones. This helps you keep your place. The app does the same.</p>`,
   q:'You see a strange question and suspect it is a field-test item. What should you do?', c:['Skip it','Answer it like any other question','Leave it blank and write a note'], a:1, w:'You cannot tell which questions are being tried out, so give each one your best answer.' },
 { t:'How scoring works', b:`<p>Your <b>raw score</b> is how many scored questions you got right. ACT converts it to a <b>scale score</b> from 1 to 36. The conversion changes a little from one test to the next, because some tests are slightly harder.</p>
 <p>Your <b>Composite</b> is the average of your English, Math, and Reading scale scores, rounded to the nearest whole number. Science is reported separately.</p>
@@ -14,6 +15,7 @@ ACT.INTRO = [
   q:'English 35, Math 30, Reading 33. What is the Composite?', c:['32','33','98'], a:1, w:'35 + 30 + 33 = 98, and 98 ÷ 3 = 32.67, which rounds up to 33.' },
 { t:'How many can you miss?', b:`<p>Look at ACT's own tables for its published practice tests. To reach 33 in every section, you would need about:</p>
 <ul><li><b>English:</b> 37 of 40 scored questions right</li><li><b>Math:</b> 36 or 37 of 41 right</li><li><b>Reading:</b> 25 of 27 right</li></ul>
+<p>You do not need a 33 in every section. On the Practice Test 1 table, 3 misses in English, 5 in Math, and 3 in Reading give 33 + 33 + 32 = 98, which rounds to 33. The same misses on the table for Practice Tests 2 to 4 give 34 + 31 + 32 = 97, which is a 32. The <b>Scores</b> page lets you try other combinations.</p>
 <p>So a 33 leaves room for only a few misses in each section. That is why this app spends so much time on careless errors and hard questions, as well as on the basics.</p>
 <p>It is a demanding goal from a standing start. It takes steady work, and no app can promise it.</p>`,
   q:'On the published tables, about how many scored Reading questions can you miss and still get a 33?', c:['About 2','About 8','About 12'], a:0, w:'You need about 25 of 27, so about 2 misses.' },
@@ -26,7 +28,7 @@ ACT.INTRO = [
 <p>Easy questions count the same as hard ones. Collect the easy ones first, <b>flag</b> the slow ones, and come back.</p>
 <p>You do not need to be fast yet. Learn to be accurate first, then add speed.</p>`,
   q:'You have spent two minutes on one Math question. What is usually the best move?', c:['Stay until you solve it','Guess, flag it, and move on','Start the section again'], a:1, w:'Each question counts the same. Two more minutes could earn you two other questions.' },
-{ t:'Your calculator: Desmos', b:`<p><b>Desmos</b> is a graphing calculator that draws equations and solves many problems for you. It is built into the online version of the test, on the Math section. You can also bring a permitted handheld calculator.</p>
+{ t:'Your calculator: Desmos', b:`<p><b>Desmos</b> is a graphing calculator that draws equations and solves many problems for you. It is built into the online version of the test, on the Math section. You can also bring a permitted handheld calculator. <b>No calculator is allowed on Science.</b></p>
 <p>The ACT version is slightly different from the public website. It starts in degrees, and it turns off images, folders, notes, sounds, and some functions, such as csc, sec, and cot.</p>
 <p>You can try the real thing on the <a href="https://www.desmos.com/testing" target="_blank" rel="noopener">official Desmos testing page</a>: choose the ACT.</p>`,
   q:'Which version of the test has Desmos built in?', c:['Online','Paper','Both'], a:0, w:'On paper you bring your own permitted calculator.' },
